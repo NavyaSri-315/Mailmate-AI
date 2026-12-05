@@ -1,0 +1,187 @@
+# ✉️ MailMate AI
+
+**Your AI-powered assistant for smarter email communication.**
+
+MailMate AI is a Generative AI-powered platform that helps users compose, rewrite, summarize, and improve professional emails based on their instructions, communication objectives, context, and preferred tone.
+
+Whether you're writing an academic request, a professional email, or a personal message, MailMate AI helps make communication clearer, more effective, and effortless.
+
+## 🎯 Problem Statement
+
+Writing effective emails can be time-consuming. Users often struggle with choosing the right words, maintaining an appropriate tone, structuring messages, and correcting grammatical mistakes.
+
+MailMate AI addresses these challenges by providing an AI-powered workspace that simplifies email composition and enhancement.
+
+## ✨ Key Features
+
+- **AI Email Generation:** Generate context-aware emails from user instructions.
+- **Email Rewriting:** Rewrite existing emails to improve their wording and structure.
+- **Email Summarization:** Convert lengthy emails into concise summaries.
+- **Grammar & Clarity Improvement:** Enhance grammar, readability, and communication effectiveness.
+- **Tone Customization:** Adapt emails to different communication styles.
+- **Multiple Communication Contexts:** Support academic, professional, and personal communication.
+- **Copy & Edit:** Review, modify, and copy generated email content.
+
+## 🛠️ Technology Stack
+
+| Component | Technologies |
+|---|---|
+| Frontend | React.js, JavaScript, HTML5, CSS |
+| Styling | Tailwind CSS |
+| Build Tool | Vite |
+| Backend | Python, FastAPI |
+| Generative AI | Groq Cloud API, LLM |
+| Database | SQLite3 |
+| Development Environment | Google Antigravity |
+| Version Control | Git, GitHub |
+| Frontend Deployment | Vercel |
+
+*FAISS, ChromaDB, and Hugging Face embeddings are optional and will only be introduced if Retrieval-Augmented Generation (RAG) is implemented.*
+
+## 🏗️ Project Architecture
+
+```text
+User
+  |
+  v
+React + Tailwind CSS
+  |
+  v
+Python + FastAPI
+  |
+  v
+Prompt Engineering
+  |
+  v
+Groq Cloud API (LLM)
+  |
+  v
+Generated / Enhanced Email
+  |
+  v
+React Output Interface
+```
+
+SQLite3 can be used to store draft history and other application data.
+
+## 📁 Project Structure
+
+```text
+MailMate-AI/
+│
+├── frontend/
+│   ├── public/
+│   ├── src/
+│   ├── package.json
+│   └── vite.config.js
+│
+├── backend/
+│   ├── main.py
+│   ├── ai_service.py
+│   ├── database.py
+│   ├── requirements.txt
+│   └── .env.example
+│
+├── docs/
+│   └── API_CONTRACT.md
+│
+├── .gitignore
+└── README.md
+```
+
+*The structure may evolve as development progresses.*
+
+## ⚙️ Getting Started
+
+### Prerequisites
+
+- Node.js and npm
+- Python 3.10+
+- Git
+- Groq API key
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/YOUR-USERNAME/MailMate-AI.git
+cd MailMate-AI
+```
+
+### 2. Set up the frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+### 3. Set up the backend
+
+Open another terminal:
+
+```bash
+cd backend
+python -m venv venv
+```
+
+Activate the environment:
+
+**Windows:**
+```bash
+venv\Scripts\activate
+```
+
+**Linux / macOS:**
+```bash
+source venv/bin/activate
+```
+
+Install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+Create a `.env` file using `.env.example` and add your Groq API key:
+
+```env
+GROQ_API_KEY=your_groq_api_key
+```
+
+Start the backend:
+
+```bash
+uvicorn main:app --reload
+```
+
+Backend API documentation will be available at:
+
+`http://127.0.0.1:8000/docs`
+
+## 🔌 API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/generate` | Generate an email |
+| POST | `/api/rewrite` | Rewrite an existing email |
+| POST | `/api/summarize` | Summarize an email |
+| POST | `/api/improve` | Improve grammar, clarity, and tone |
+
+
+
+## 🔐 Security
+
+- API keys are stored in backend environment variables.
+- Secret credentials must never be committed to GitHub.
+- `.env` files are excluded through `.gitignore`.
+
+## 🚀 Future Enhancements
+
+- Gmail and Outlook integration.
+- Reply suggestions based on email conversations.
+- AI-powered action-item and deadline extraction.
+- Multilingual email generation.
+- Retrieval-Augmented Generation (RAG), if needed.
+
+
+*MailMate AI — Write better. Communicate smarter.*
