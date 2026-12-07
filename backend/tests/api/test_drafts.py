@@ -208,3 +208,83 @@ def test_history_endpoint_and_internal_creation_only(
         item for item in after_delete["items"] if item["draft_id"] is None
     ]
     assert len(null_draft_entries) == 2
+
+
+def test_delete_individual_history_entry_and_missing_returns_404(
+    client: TestClient,
+    db_session: Session,
+    test_user: User,
+    auth_headers: Dict[str, str],
+) -> None:
+    """DELETE /api/v1/history/{id} removes only that entry and returns 404 when missing."""
+    history_repo = HistoryRepository(db_session)
+    h1 = history_repo.create(
+        user_id=test_user.id,
+        operation="generate",
+        input_text="Prompt 1",
+        output_text="Output 1",
+        model_used="test-model",
+    )
+    h2 = history_repo.create(
+        user_id=test_user.id,
+        operation="summarize",
+        input_text="Email 2",
+        output_text="Summary 2",
+        model_used="test-model",
+    )
+
+    del_resp = client.delete(f"/api/v1/history/{h1.id}", headers=auth_headers)
+    assert del_resp.status_code == 204
+
+    remaining = client.get("/api/v1/history", headers=auth_headers).json()
+    assert remaining["count"] == 1
+    assert [item["id"] for item in remaining["items"]] == [h2.id]
+
+    assert client.delete(f"/api/v1/history/{h1.id}", headers=auth_headers).status_code == 404
+    assert client.delete("/api/v1/history/99999", headers=auth_headers).status_code == 404
+    assert client.delete("/api/v1/history/0", headers=auth_headers).status_code == 422
+
+
+def test_save_summary_as_draft_lifecycle(
+    client: TestClient, auth_headers: Dict[str, str]
+) -> None:
+    """Summary drafts save cleanly via POST /api/v1/drafts and support CRUD."""
+    summary_body = (
+        "Summary:\nBudget approved.\n\n"
+        "Key Points:\n- Q4 budget finalized\n\n"
+        "Action Items:\n- Send invoice"
+    )
+    created = client.post(
+        "/api/v1/drafts",
+        headers=auth_headers,
+        json={
+            "title": "Email Summary",
+            "subject": "Email Summary",
+            "body": summary_body,
+            "category": "summary",
+            "status": "draft",
+        },
+    )
+    assert created.status_code == 201
+    draft_data = created.json()
+    assert draft_data["category"] == "summary"
+    assert "Action Items:" in draft_data["body"]
+
+    listed = client.get("/api/v1/drafts", headers=auth_headers).json()
+    assert listed["count"] == 1
+    assert listed["items"][0]["id"] == draft_data["id"]
+
+    updated = client.patch(
+        f"/api/v1/drafts/{draft_data['id']}",
+        headers=auth_headers,
+        json={"subject": "Summary: Q4 Budget"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["subject"] == "Summary: Q4 Budget"
+
+    assert (
+        client.delete(
+            f"/api/v1/drafts/{draft_data['id']}", headers=auth_headers
+        ).status_code
+        == 204
+    )

@@ -10,8 +10,17 @@ export async function checkHealth() {
 }
 
 /**
+ * Enhance a rough email prompt into a clearer, structured instruction.
+ * @param {{prompt: string, tone?: string, language?: string, length?: string}} payload
+ */
+export async function enhancePrompt(payload) {
+  const { data } = await apiClient.post("/enhance-prompt", payload);
+  return data;
+}
+
+/**
  * Generate a new email from a prompt.
- * @param {{prompt: string, tone?: string, context?: string, recipient?: string, draft_id?: number}} payload
+ * @param {{prompt: string, tone?: string, language?: string, length?: string, draft_id?: number}} payload
  */
 export async function generateEmail(payload) {
   const { data } = await apiClient.post("/generate", payload);
@@ -19,11 +28,29 @@ export async function generateEmail(payload) {
 }
 
 /**
- * Rewrite an existing email in a target tone.
- * @param {{email_text: string, tone?: string, instructions?: string, draft_id?: number}} payload
+ * Generate a single personalized email from a built-in template and user context.
+ * @param {Record<string, unknown>} payload
  */
-export async function rewriteEmail(payload) {
-  const { data } = await apiClient.post("/rewrite", payload);
+export async function generateTemplateEmail(payload) {
+  const { data } = await apiClient.post("/generate/template", payload);
+  return data;
+}
+
+/**
+ * Persist the user's selected generated email alternative on the existing history entry.
+ * @param {{history_id: number, subject: string, body: string}} payload
+ */
+export async function selectGeneratedEmail(payload) {
+  const { data } = await apiClient.post("/generate/select", payload);
+  return data;
+}
+
+/**
+ * Regenerate a selected email alternative with modification instructions.
+ * @param {Record<string, unknown>} payload
+ */
+export async function regenerateEmail(payload) {
+  const { data } = await apiClient.post("/generate/regenerate", payload);
   return data;
 }
 
@@ -101,4 +128,12 @@ export async function listHistory({ draftId, skip = 0, limit = 20 } = {}) {
   }
   const { data } = await apiClient.get("/history", { params });
   return data;
+}
+
+/**
+ * Delete a single AI operation history entry by ID.
+ * @param {number} historyId
+ */
+export async function deleteHistoryEntry(historyId) {
+  await apiClient.delete(`/history/${historyId}`);
 }

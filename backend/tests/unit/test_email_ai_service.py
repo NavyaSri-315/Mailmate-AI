@@ -13,7 +13,6 @@ from app.repositories.history_repository import HistoryRepository
 from app.schemas.email_ai import (
     GenerateEmailRequest,
     ImproveEmailRequest,
-    RewriteEmailRequest,
     SummarizeEmailRequest,
 )
 from app.services.email_ai_service import EmailAIService
@@ -38,9 +37,10 @@ def _make_service(db_session: Session, content: str) -> tuple[EmailAIService, Ma
 def test_generate_email_persists_history(
     db_session: Session, test_user: User
 ) -> None:
-    """generate_email returns subject/body and saves a user-scoped EmailHistory record."""
+    """generate_email returns 2 alternatives and saves a single EmailHistory record."""
     service, _ = _make_service(
-        db_session, '{"subject": "Project Kickoff", "body": "Hi team, let us start."}'
+        db_session,
+        '{"alternatives": [{"subject": "Project Kickoff", "body": "Hi team, let us start."}, {"subject": "Kickoff Sync", "body": "Hello everyone, ready to begin."}]}',
     )
     res = service.generate_email(
         user_id=test_user.id,
@@ -49,8 +49,9 @@ def test_generate_email_persists_history(
         ),
     )
 
-    assert res.subject == "Project Kickoff"
-    assert res.body == "Hi team, let us start."
+    assert len(res.alternatives) == 2
+    assert res.alternatives[0].subject == "Project Kickoff"
+    assert res.alternatives[1].subject == "Kickoff Sync"
     assert res.model_used == "openai/gpt-oss-20b"
     assert res.history_id >= 1
 
@@ -62,27 +63,28 @@ def test_generate_email_persists_history(
     assert history.user_id == test_user.id
 
 
-def test_rewrite_email_with_draft_association(
+def test_generate_email_with_draft_association(
     db_session: Session, test_user: User
 ) -> None:
-    """rewrite_email links history to draft_id when owned by user."""
+    """generate_email links history to draft_id when owned by user."""
     draft = DraftRepository(db_session).create(
-        user_id=test_user.id, body="Send the report ASAP."
+        user_id=test_user.id, body="Initial draft."
     )
     service, _ = _make_service(
-        db_session, '{"subject": "", "body": "Could you please share the report?"}'
+        db_session,
+        '{"alternatives": [{"subject": "Follow-up", "body": "Could you please share the report?"}, {"subject": "Report Request", "body": "Hi, kindly send the report."}]}',
     )
-    res = service.rewrite_email(
+    res = service.generate_email(
         user_id=test_user.id,
-        payload=RewriteEmailRequest(
-            email_text="Send the report ASAP.",
+        payload=GenerateEmailRequest(
+            prompt="Ask politely for the report",
             tone="polite",
             draft_id=draft.id,
         ),
     )
 
-    assert res.subject is None
-    assert res.body == "Could you please share the report?"
+    assert res.alternatives[0].subject == "Follow-up"
+    assert res.alternatives[0].body == "Could you please share the report?"
     assert res.draft_id == draft.id
     history = HistoryRepository(db_session).get_by_id_for_user(
         res.history_id, test_user.id

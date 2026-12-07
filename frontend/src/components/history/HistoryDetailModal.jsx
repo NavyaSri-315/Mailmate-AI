@@ -12,7 +12,11 @@ function formatOutputText(rawOutput) {
   }
 }
 
-export default function HistoryDetailModal({ entry, onClose }) {
+export default function HistoryDetailModal({
+  entry,
+  onClose,
+  onRequestDelete,
+}) {
   if (!entry) return null;
 
   const formattedOutput = formatOutputText(entry.output_text);
@@ -45,7 +49,7 @@ export default function HistoryDetailModal({ entry, onClose }) {
           </button>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2">
           <div>
             <span className="text-xs font-medium text-slate-500">Operation</span>
             <p className="font-medium capitalize text-slate-900">
@@ -53,16 +57,8 @@ export default function HistoryDetailModal({ entry, onClose }) {
             </p>
           </div>
           <div>
-            <span className="text-xs font-medium text-slate-500">Model</span>
-            <p className="text-slate-800">{entry.model_used}</p>
-          </div>
-          <div>
-            <span className="text-xs font-medium text-slate-500">
-              Associated Draft
-            </span>
-            <p className="text-slate-800">
-              {entry.draft_id ? `Draft #${entry.draft_id}` : "Standalone"}
-            </p>
+            <span className="text-xs font-medium text-slate-500">Created</span>
+            <p className="text-slate-800">{formatUtcDate(entry.created_at)}</p>
           </div>
         </div>
 
@@ -103,7 +99,18 @@ export default function HistoryDetailModal({ entry, onClose }) {
           )}
         </div>
 
-        <div className="mt-6 flex justify-end">
+        <div className="mt-6 flex items-center justify-between gap-3">
+          {onRequestDelete ? (
+            <button
+              type="button"
+              onClick={() => onRequestDelete(entry)}
+              className="rounded-lg border border-rose-200 px-4 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50"
+            >
+              Delete Entry
+            </button>
+          ) : (
+            <span />
+          )}
           <button
             type="button"
             onClick={onClose}

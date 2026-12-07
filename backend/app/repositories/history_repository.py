@@ -86,3 +86,32 @@ class HistoryRepository:
         if draft_id is not None:
             stmt = stmt.where(EmailHistory.draft_id == draft_id)
         return int(self.db.scalar(stmt) or 0)
+
+    def update_output(
+        self,
+        entry: EmailHistory,
+        *,
+        output_text: str,
+        metadata_json: Optional[str] = None,
+    ) -> EmailHistory:
+        """Update an existing EmailHistory entry's output and optional metadata."""
+        entry.output_text = output_text
+        if metadata_json is not None:
+            entry.metadata_json = metadata_json
+        try:
+            self.db.add(entry)
+            self.db.commit()
+            self.db.refresh(entry)
+            return entry
+        except SQLAlchemyError:
+            self.db.rollback()
+            raise
+
+    def delete(self, entry: EmailHistory) -> None:
+        """Delete an EmailHistory entry and commit with rollback on failure."""
+        try:
+            self.db.delete(entry)
+            self.db.commit()
+        except SQLAlchemyError:
+            self.db.rollback()
+            raise

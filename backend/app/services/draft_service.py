@@ -105,3 +105,10 @@ class DraftService:
             limit=limit,
             count=total_count,
         )
+
+    def delete_history(self, *, user_id: int, history_id: int) -> None:
+        """Delete a single history entry owned by user_id or raise NotFoundError."""
+        entry = self.history_repo.get_by_id_for_user(history_id, user_id)
+        if entry is None:
+            raise NotFoundError(f"History entry with id {history_id} not found.")
+        self.history_repo.delete(entry)

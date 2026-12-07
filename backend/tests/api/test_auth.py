@@ -85,8 +85,8 @@ def test_invalid_expired_and_missing_tokens_return_401(
         ("GET", "/api/v1/drafts"),
         ("POST", "/api/v1/drafts"),
         ("GET", "/api/v1/history"),
+        ("DELETE", "/api/v1/history/1"),
         ("POST", "/api/v1/generate"),
-        ("POST", "/api/v1/rewrite"),
         ("POST", "/api/v1/summarize"),
         ("POST", "/api/v1/improve"),
     ]:
@@ -119,7 +119,7 @@ def test_cross_user_data_isolation_for_drafts_history_and_ai(
     """User A's drafts, history, and AI draft associations are strictly isolated from User B."""
     mock_groq = MagicMock()
     mock_groq.chat_completion.return_value = AICompletionResult(
-        content='{"subject": "Private", "body": "User A secret email"}',
+        content='{"alternatives": [{"subject": "Private 1", "body": "User A secret email 1"}, {"subject": "Private 2", "body": "User A secret email 2"}]}',
         model="openai/gpt-oss-20b",
         prompt_tokens=10,
         completion_tokens=15,
@@ -186,6 +186,13 @@ def test_cross_user_data_isolation_for_drafts_history_and_ai(
         )
         assert cross_ai.status_code == 404
         mock_groq.chat_completion.assert_not_called()
+
+        # User B cannot delete User A's history entry (404)
+        hist_a_id = client.get("/api/v1/history", headers=headers_a).json()["items"][0]["id"]
+        assert (
+            client.delete(f"/api/v1/history/{hist_a_id}", headers=headers_b).status_code
+            == 404
+        )
 
         # User A's draft and history remain intact
         still_a = client.get(f"/api/v1/drafts/{draft_a_id}", headers=headers_a)

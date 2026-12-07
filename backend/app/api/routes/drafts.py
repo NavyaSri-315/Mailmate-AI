@@ -121,3 +121,18 @@ def list_history(
     return service.list_history(
         user_id=current_user.id, draft_id=draft_id, skip=skip, limit=limit
     )
+
+
+@router.delete(
+    "/history/{history_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete Email History Entry",
+    description="Delete a single AI operation history entry owned by the authenticated user.",
+)
+def delete_history_entry(
+    history_id: int = Path(..., ge=1, description="Unique ID of the history entry."),
+    current_user: User = Depends(get_current_user),
+    service: DraftService = Depends(get_draft_service),
+) -> None:
+    """Delete a single history entry by ID."""
+    service.delete_history(user_id=current_user.id, history_id=history_id)

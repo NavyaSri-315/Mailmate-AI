@@ -1,32 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { checkHealth } from "../api/emailApi";
-import StatusBadge from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 
 const NAV_ITEMS = [
-  { to: "/", label: "AI Workspace", end: true },
-  { to: "/drafts", label: "Saved Drafts", end: false },
+  { to: "/", label: "Workspace", end: true },
+  { to: "/templates", label: "Templates", end: false },
+  { to: "/drafts", label: "Drafts", end: false },
   { to: "/history", label: "History", end: false },
 ];
 
 export default function AppLayout() {
-  const [apiStatus, setApiStatus] = useState("checking");
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
-    let active = true;
-    checkHealth()
-      .then(() => {
-        if (active) setApiStatus("online");
-      })
-      .catch(() => {
-        if (active) setApiStatus("offline");
-      });
-    return () => {
-      active = false;
-    };
+    checkHealth().catch(() => {});
   }, []);
 
   const handleLogout = () => {
@@ -71,23 +60,20 @@ export default function AppLayout() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-3">
-            <StatusBadge status={apiStatus} />
-            {user && (
-              <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
-                <span className="hidden text-xs font-medium text-slate-700 md:inline">
-                  {user.full_name || user.email}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Logout
-                </button>
-              </div>
-            )}
-          </div>
+          {user && (
+            <div className="flex items-center gap-2">
+              <span className="hidden text-xs font-medium text-slate-700 md:inline">
+                {user.full_name || user.email}
+              </span>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Logout
+              </button>
+            </div>
+          )}
         </div>
       </header>
 

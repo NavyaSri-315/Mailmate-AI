@@ -6,13 +6,6 @@ import DraftModal from "../components/drafts/DraftModal";
 import { useDrafts } from "../hooks/useDrafts";
 import { formatUtcDate } from "../utils/dateFormat";
 
-const STATUS_BADGE = {
-  draft: "bg-slate-100 text-slate-700",
-  ready: "bg-indigo-50 text-indigo-700",
-  sent: "bg-emerald-50 text-emerald-700",
-  archived: "bg-amber-50 text-amber-700",
-};
-
 export default function DraftsPage() {
   const {
     items,
@@ -118,24 +111,14 @@ export default function DraftsPage() {
                   onClick={() => openDraft(draft.id, "view")}
                   className="cursor-pointer rounded-lg border border-slate-200 bg-white p-4 transition-colors hover:border-indigo-300 hover:bg-slate-50/70"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate font-medium text-slate-900">
-                        {draft.subject || draft.title || `Draft #${draft.id}`}
-                      </p>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        {draft.recipient || "No recipient"} ·{" "}
-                        {formatUtcDate(draft.updated_at)}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
-                        STATUS_BADGE[draft.status] ||
-                        "bg-slate-100 text-slate-700"
-                      }`}
-                    >
-                      {draft.status}
-                    </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-slate-900">
+                      {draft.subject || draft.title || `Draft #${draft.id}`}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {draft.recipient || "No recipient"} ·{" "}
+                      {formatUtcDate(draft.updated_at)}
+                    </p>
                   </div>
                   <p className="mt-2 line-clamp-2 text-xs text-slate-600">
                     {draft.body}
@@ -177,7 +160,6 @@ export default function DraftsPage() {
                   <tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-500">
                     <th className="py-3 pr-4">Subject / Title</th>
                     <th className="py-3 pr-4">Recipient</th>
-                    <th className="py-3 pr-4">Status</th>
                     <th className="py-3 pr-4">Last Updated</th>
                     <th className="py-3 text-right">Actions</th>
                   </tr>
@@ -199,16 +181,6 @@ export default function DraftsPage() {
                       </td>
                       <td className="py-3.5 pr-4 text-slate-600">
                         {draft.recipient || "—"}
-                      </td>
-                      <td className="py-3.5 pr-4">
-                        <span
-                          className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
-                            STATUS_BADGE[draft.status] ||
-                            "bg-slate-100 text-slate-700"
-                          }`}
-                        >
-                          {draft.status}
-                        </span>
                       </td>
                       <td className="py-3.5 pr-4 text-xs text-slate-500">
                         {formatUtcDate(draft.updated_at)}

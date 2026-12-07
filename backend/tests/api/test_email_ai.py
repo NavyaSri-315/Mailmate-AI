@@ -26,17 +26,11 @@ def _client_with_mock_groq(
 def test_priority_1_ai_endpoints_success_and_history(
     test_settings: Settings, db_session: Session, auth_headers: Dict[str, str]
 ) -> None:
-    """All four Priority 1 AI endpoints return 200 and record user EmailHistory."""
+    """Generate, Summarize, and Improve endpoints return 200 and record user EmailHistory."""
     mock_groq = MagicMock()
     mock_groq.chat_completion.side_effect = [
         AICompletionResult(
-            content='{"subject": "Leave Request", "body": "Dear Manager, requesting leave."}',
-            model="openai/gpt-oss-20b",
-            prompt_tokens=10,
-            completion_tokens=20,
-        ),
-        AICompletionResult(
-            content='{"subject": "Updated Subject", "body": "Polite rewrite."}',
+            content='{"alternatives": [{"subject": "Leave Request", "body": "Dear Manager, requesting leave."}, {"subject": "Time Off Request", "body": "Hi, I would like to request 2 days off."}]}',
             model="openai/gpt-oss-20b",
             prompt_tokens=10,
             completion_tokens=20,
@@ -66,16 +60,9 @@ def test_priority_1_ai_endpoints_success_and_history(
             json={"prompt": "Request 2 days off", "tone": "formal", "draft_id": draft_id},
         )
         assert gen.status_code == 200
-        assert gen.json()["subject"] == "Leave Request"
+        assert len(gen.json()["alternatives"]) == 2
+        assert gen.json()["alternatives"][0]["subject"] == "Leave Request"
         assert gen.json()["draft_id"] == draft_id
-
-        rew = client.post(
-            "/api/v1/rewrite",
-            headers=auth_headers,
-            json={"email_text": "Give me time off", "tone": "polite"},
-        )
-        assert rew.status_code == 200
-        assert rew.json()["body"] == "Polite rewrite."
 
         summ = client.post(
             "/api/v1/summarize",
@@ -95,7 +82,7 @@ def test_priority_1_ai_endpoints_success_and_history(
 
         history_resp = client.get("/api/v1/history", headers=auth_headers)
         assert history_resp.status_code == 200
-        assert history_resp.json()["count"] == 4
+        assert history_resp.json()["count"] == 3
 
 
 def test_ai_endpoints_validation_and_error_handling(
@@ -137,7 +124,7 @@ def test_ai_endpoints_validation_and_error_handling(
             == 422
         )
         assert (
-            client.post("/api/v1/rewrite", headers=auth_headers, json={}).status_code
+            client.post("/api/v1/summarize", headers=auth_headers, json={}).status_code
             == 422
         )
         assert (
@@ -161,3 +148,144 @@ def test_ai_endpoints_validation_and_error_handling(
             ).status_code
             == 422
         )
+
+        # Invalid language selection -> 422
+        assert (
+            client.post(
+                "/api/v1/generate",
+                headers=auth_headers,
+                json={"prompt": "Hello", "language": "InvalidLang"},
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                "/api/v1/summarize",
+                headers=auth_headers,
+                json={"email_text": "Hello", "language": "InvalidLang"},
+            ).status_code
+            == 422
+        )
+
+        # Invalid length / detail selection -> 422
+        assert (
+            client.post(
+                "/api/v1/generate",
+                headers=auth_headers,
+                json={"prompt": "Hello", "length": "Giant"},
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                "/api/v1/summarize",
+                headers=auth_headers,
+                json={"email_text": "Hello", "detail": "Ultra"},
+            ).status_code
+            == 422
+        )
+
+        # Empty modification instructions on regenerate -> 422
+        assert (
+            client.post(
+                "/api/v1/generate/regenerate",
+                headers=auth_headers,
+                json={
+                    "original_prompt": "Hello",
+                    "selected_subject": "Subj",
+                    "selected_body": "Body",
+                    "modification_instructions": "   ",
+                },
+            ).status_code
+            == 422
+        )
+
+
+def test_generate_select_regenerate_and_save_draft_api_flow(
+    test_settings: Settings, db_session: Session, auth_headers: Dict[str, str]
+) -> None:
+    """Full API flow: generate 2 options -> select -> regenerate -> save draft (1 history row)."""
+    mock_groq = MagicMock()
+    mock_groq.chat_completion.side_effect = [
+        AICompletionResult(
+            content='{"alternatives": [{"subject": "Subj A", "body": "Body A"}, {"subject": "Subj B", "body": "Body B"}]}',
+            model="openai/gpt-oss-20b",
+            prompt_tokens=10,
+            completion_tokens=20,
+        ),
+        AICompletionResult(
+            content='{"subject": "Subj B Refined", "body": "Body B Refined"}',
+            model="openai/gpt-oss-20b",
+            prompt_tokens=12,
+            completion_tokens=18,
+        ),
+    ]
+
+    with _client_with_mock_groq(test_settings, db_session, mock_groq) as client:
+        gen = client.post(
+            "/api/v1/generate",
+            headers=auth_headers,
+            json={"prompt": "Follow up", "tone": "polite", "language": "Spanish", "length": "Small"},
+        )
+        assert gen.status_code == 200
+        gen_data = gen.json()
+        assert len(gen_data["alternatives"]) == 2
+        history_id = gen_data["history_id"]
+
+        sel = client.post(
+            "/api/v1/generate/select",
+            headers=auth_headers,
+            json={
+                "history_id": history_id,
+                "subject": gen_data["alternatives"][1]["subject"],
+                "body": gen_data["alternatives"][1]["body"],
+            },
+        )
+        assert sel.status_code == 200
+
+        # Reopening History immediately after selection returns only the selected alternative
+        hist_after_select = client.get("/api/v1/history", headers=auth_headers)
+        assert hist_after_select.status_code == 200
+        assert hist_after_select.json()["count"] == 1
+        saved_output = hist_after_select.json()["items"][0]["output_text"]
+        assert "Subj B" in saved_output
+        assert "Body B" in saved_output
+        assert "Subj A" not in saved_output
+        assert "Body A" not in saved_output
+
+        reg = client.post(
+            "/api/v1/generate/regenerate",
+            headers=auth_headers,
+            json={
+                "history_id": history_id,
+                "original_prompt": "Follow up",
+                "selected_subject": "Subj B",
+                "selected_body": "Body B",
+                "modification_instructions": "Make it warmer",
+                "tone": "polite",
+                "language": "Spanish",
+                "length": "Small",
+            },
+        )
+        assert reg.status_code == 200
+        assert reg.json()["subject"] == "Subj B Refined"
+        assert reg.json()["history_id"] == history_id
+
+        # Still only 1 history entry
+        hist = client.get("/api/v1/history", headers=auth_headers).json()
+        assert hist["count"] == 1
+        assert "Subj B Refined" in hist["items"][0]["output_text"]
+
+        # Save final email as draft
+        saved = client.post(
+            "/api/v1/drafts",
+            headers=auth_headers,
+            json={
+                "title": reg.json()["subject"],
+                "subject": reg.json()["subject"],
+                "body": reg.json()["body"],
+                "status": "draft",
+            },
+        )
+        assert saved.status_code == 201
+        assert saved.json()["subject"] == "Subj B Refined"

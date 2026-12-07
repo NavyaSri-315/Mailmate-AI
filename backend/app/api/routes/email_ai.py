@@ -5,14 +5,20 @@ from fastapi import APIRouter, Depends
 from app.api.deps import get_current_user, get_email_ai_service
 from app.db.models.user import User
 from app.schemas.email_ai import (
+    EnhancePromptRequest,
+    EnhancePromptResponse,
     GenerateEmailRequest,
     GenerateEmailResponse,
     ImproveEmailRequest,
     ImproveEmailResponse,
-    RewriteEmailRequest,
-    RewriteEmailResponse,
+    RegenerateEmailRequest,
+    RegenerateEmailResponse,
+    SelectGeneratedEmailRequest,
+    SelectGeneratedEmailResponse,
     SummarizeEmailRequest,
     SummarizeEmailResponse,
+    TemplateGenerateEmailRequest,
+    TemplateGenerateEmailResponse,
 )
 from app.services.email_ai_service import EmailAIService
 
@@ -20,33 +26,78 @@ router = APIRouter(tags=["AI Email Operations"])
 
 
 @router.post(
+    "/enhance-prompt",
+    response_model=EnhancePromptResponse,
+    summary="Enhance Email Prompt",
+    description="Transform a rough email prompt into a clearer, structured instruction without creating history or drafts.",
+)
+def enhance_prompt(
+    payload: EnhancePromptRequest,
+    current_user: User = Depends(get_current_user),
+    service: EmailAIService = Depends(get_email_ai_service),
+) -> EnhancePromptResponse:
+    """Enhance a user's rough email prompt using Groq AI."""
+    return service.enhance_prompt(user_id=current_user.id, payload=payload)
+
+
+@router.post(
     "/generate",
     response_model=GenerateEmailResponse,
-    summary="Generate Email",
-    description="Generate a new email from a prompt, tone, and optional context.",
+    summary="Generate Email Alternatives",
+    description="Generate two distinct email alternatives from a prompt, tone, language, and length.",
 )
 def generate_email(
     payload: GenerateEmailRequest,
     current_user: User = Depends(get_current_user),
     service: EmailAIService = Depends(get_email_ai_service),
 ) -> GenerateEmailResponse:
-    """Generate a new email using Groq AI."""
+    """Generate two distinct email alternatives using Groq AI."""
     return service.generate_email(user_id=current_user.id, payload=payload)
 
 
 @router.post(
-    "/rewrite",
-    response_model=RewriteEmailResponse,
-    summary="Rewrite Email",
-    description="Rewrite an existing email in a target tone or with custom instructions.",
+    "/generate/template",
+    response_model=TemplateGenerateEmailResponse,
+    summary="Generate Email From Template",
+    description="Generate a single personalized email from a template and user context.",
 )
-def rewrite_email(
-    payload: RewriteEmailRequest,
+def generate_email_from_template(
+    payload: TemplateGenerateEmailRequest,
     current_user: User = Depends(get_current_user),
     service: EmailAIService = Depends(get_email_ai_service),
-) -> RewriteEmailResponse:
-    """Rewrite an existing email using Groq AI."""
-    return service.rewrite_email(user_id=current_user.id, payload=payload)
+) -> TemplateGenerateEmailResponse:
+    """Generate a single personalized email from a template using Groq AI."""
+    return service.generate_from_template(user_id=current_user.id, payload=payload)
+
+
+@router.post(
+    "/generate/select",
+    response_model=SelectGeneratedEmailResponse,
+    summary="Select Generated Email",
+    description="Persist the user's selected email alternative on the existing history record.",
+)
+def select_generated_email(
+    payload: SelectGeneratedEmailRequest,
+    current_user: User = Depends(get_current_user),
+    service: EmailAIService = Depends(get_email_ai_service),
+) -> SelectGeneratedEmailResponse:
+    """Persist the user-selected email alternative."""
+    return service.select_generated_email(user_id=current_user.id, payload=payload)
+
+
+@router.post(
+    "/generate/regenerate",
+    response_model=RegenerateEmailResponse,
+    summary="Regenerate Selected Email",
+    description="Revise the selected email alternative using modification instructions.",
+)
+def regenerate_email(
+    payload: RegenerateEmailRequest,
+    current_user: User = Depends(get_current_user),
+    service: EmailAIService = Depends(get_email_ai_service),
+) -> RegenerateEmailResponse:
+    """Regenerate the selected email alternative using Groq AI."""
+    return service.regenerate_email(user_id=current_user.id, payload=payload)
 
 
 @router.post(

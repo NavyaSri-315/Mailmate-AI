@@ -12,7 +12,7 @@ export default function OperationSelector({
       <div
         role="tablist"
         aria-label="AI Email Operations"
-        className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-100/80 p-1.5 sm:grid-cols-4"
+        className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-100/80 p-1.5 sm:grid-cols-3"
       >
         {OPERATIONS.map((op) => {
           const isActive = op.id === activeOperation;

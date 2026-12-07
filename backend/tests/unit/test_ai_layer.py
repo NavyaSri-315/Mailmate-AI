@@ -23,7 +23,6 @@ from app.ai.parser import parse_json_response
 from app.ai.prompts import (
     build_generate_prompt,
     build_improve_prompt,
-    build_rewrite_prompt,
     build_summarize_prompt,
 )
 from app.core.config import Settings
@@ -138,6 +137,44 @@ def test_groq_client_maps_sdk_errors_safely(
     assert "gsk_secret" not in exc_info.value.message
 
 
+def test_groq_client_retries_without_json_mode_on_http_400(
+    test_settings: Settings,
+) -> None:
+    """HTTP 400 in json_mode retries once without response_format and with sufficient max_tokens."""
+    mock_sdk = MagicMock()
+    mock_sdk.chat.completions.create.side_effect = [
+        APIStatusError(
+            message="json_validate_failed",
+            response=_dummy_httpx_response(400),
+            body=None,
+        ),
+        SimpleNamespace(
+            model="openai/gpt-oss-20b",
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content='{"enhanced_prompt": "Fixed"}')
+                )
+            ],
+            usage=SimpleNamespace(prompt_tokens=10, completion_tokens=15),
+        ),
+    ]
+
+    client = GroqClient(settings=test_settings, sdk_client=mock_sdk)
+    result = client.chat_completion(
+        system_prompt="sys",
+        user_prompt="usr",
+        json_mode=True,
+    )
+
+    assert result.content == '{"enhanced_prompt": "Fixed"}'
+    assert mock_sdk.chat.completions.create.call_count == 2
+    first_kwargs = mock_sdk.chat.completions.create.call_args_list[0].kwargs
+    second_kwargs = mock_sdk.chat.completions.create.call_args_list[1].kwargs
+    assert first_kwargs["response_format"] == {"type": "json_object"}
+    assert "response_format" not in second_kwargs
+    assert second_kwargs["max_tokens"] >= 2048
+
+
 def test_groq_client_empty_response_raises_error(test_settings: Settings) -> None:
     """Empty completion content must raise ExternalServiceError."""
     mock_sdk = MagicMock()
@@ -174,13 +211,12 @@ def test_detect_prompt_injection() -> None:
 
 
 def test_prompt_builders_produce_delimited_prompts() -> None:
-    """All Priority 1 prompt builders wrap user inputs and include security rules."""
+    """All AI prompt builders wrap user inputs and include security rules."""
     p1 = build_generate_prompt(prompt="Ask for leave", tone="formal", context="work")
-    p2 = build_rewrite_prompt(email_text="Hey send file", tone="polite")
     p3 = build_summarize_prompt(email_text="Long thread...")
     p4 = build_improve_prompt(email_text="I has a question")
 
-    for pair in (p1, p2, p3, p4):
+    for pair in (p1, p3, p4):
         assert "Security rule:" in pair.system_prompt
         assert "<user_" in pair.user_prompt
 

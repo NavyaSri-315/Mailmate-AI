@@ -91,7 +91,68 @@ class GroqClient:
             request_kwargs["response_format"] = {"type": "json_object"}
 
         try:
-            response = client.chat.completions.create(**request_kwargs)
+            response = self._create_completion(client, request_kwargs, target_model)
+        except APIStatusError as exc:
+            if json_mode and exc.status_code == 400:
+                logger.warning(
+                    "Groq API returned HTTP 400 in json_mode (model=%s); retrying without response_format",
+                    target_model,
+                )
+                fallback_kwargs = {
+                    k: v for k, v in request_kwargs.items() if k != "response_format"
+                }
+                if fallback_kwargs.get("max_tokens", 0) < 2048:
+                    fallback_kwargs["max_tokens"] = 2048
+                try:
+                    response = self._create_completion(
+                        client, fallback_kwargs, target_model
+                    )
+                except APIStatusError as retry_exc:
+                    logger.error(
+                        "Groq API fallback returned HTTP %s (model=%s): %s",
+                        retry_exc.status_code,
+                        target_model,
+                        getattr(retry_exc, "message", str(retry_exc)),
+                    )
+                    raise ExternalServiceError(
+                        "AI service returned an error response."
+                    ) from retry_exc
+            else:
+                logger.error(
+                    "Groq API returned HTTP %s (model=%s): %s",
+                    exc.status_code,
+                    target_model,
+                    getattr(exc, "message", str(exc)),
+                )
+                raise ExternalServiceError(
+                    "AI service returned an error response."
+                ) from exc
+
+        choices = getattr(response, "choices", None) or []
+        content = (
+            getattr(getattr(choices[0], "message", None), "content", None)
+            if choices
+            else None
+        )
+        if not content or not content.strip():
+            logger.warning("Groq API returned empty completion (model=%s)", target_model)
+            raise ExternalServiceError("AI service returned an empty response.")
+
+        usage = getattr(response, "usage", None)
+        return AICompletionResult(
+            content=content.strip(),
+            model=getattr(response, "model", target_model) or target_model,
+            prompt_tokens=int(getattr(usage, "prompt_tokens", 0) or 0),
+            completion_tokens=int(getattr(usage, "completion_tokens", 0) or 0),
+        )
+
+    @staticmethod
+    def _create_completion(
+        client: Any, request_kwargs: dict[str, Any], target_model: str
+    ) -> Any:
+        """Invoke Groq SDK and map non-status transport/auth errors to ExternalServiceError."""
+        try:
+            return client.chat.completions.create(**request_kwargs)
         except APITimeoutError as exc:
             logger.warning("Groq API request timed out (model=%s)", target_model)
             raise ExternalServiceError(
@@ -112,35 +173,10 @@ class GroqClient:
             raise ExternalServiceError(
                 "Unable to reach AI service. Please try again later."
             ) from exc
-        except APIStatusError as exc:
-            logger.error(
-                "Groq API returned HTTP %s (model=%s)",
-                exc.status_code,
-                target_model,
-            )
-            raise ExternalServiceError(
-                "AI service returned an error response."
-            ) from exc
+        except APIStatusError:
+            raise
         except Exception as exc:
             logger.exception("Unexpected error during Groq API call")
             raise ExternalServiceError(
                 "An unexpected error occurred while contacting AI service."
             ) from exc
-
-        choices = getattr(response, "choices", None) or []
-        content = (
-            getattr(getattr(choices[0], "message", None), "content", None)
-            if choices
-            else None
-        )
-        if not content or not content.strip():
-            logger.warning("Groq API returned empty completion (model=%s)", target_model)
-            raise ExternalServiceError("AI service returned an empty response.")
-
-        usage = getattr(response, "usage", None)
-        return AICompletionResult(
-            content=content.strip(),
-            model=getattr(response, "model", target_model) or target_model,
-            prompt_tokens=int(getattr(usage, "prompt_tokens", 0) or 0),
-            completion_tokens=int(getattr(usage, "completion_tokens", 0) or 0),
-        )

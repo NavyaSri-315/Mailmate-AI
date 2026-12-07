@@ -5,27 +5,37 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from app.ai.client import GroqClient
 from app.ai.guardrails import detect_prompt_injection, sanitize_user_input
+from app.ai.languages import detect_email_language
 from app.ai.parser import parse_json_response
 from app.ai.prompts import (
     PromptPair,
+    build_enhance_prompt,
     build_generate_prompt,
     build_improve_prompt,
-    build_rewrite_prompt,
+    build_regenerate_prompt,
     build_summarize_prompt,
+    build_template_generate_prompt,
 )
 from app.core.exceptions import ExternalServiceError, NotFoundError
 from app.core.logging import get_logger
 from app.repositories.draft_repository import DraftRepository
 from app.repositories.history_repository import HistoryRepository
 from app.schemas.email_ai import (
+    EnhancePromptRequest,
+    EnhancePromptResponse,
     GenerateEmailRequest,
     GenerateEmailResponse,
+    GeneratedEmailOption,
     ImproveEmailRequest,
     ImproveEmailResponse,
-    RewriteEmailRequest,
-    RewriteEmailResponse,
+    RegenerateEmailRequest,
+    RegenerateEmailResponse,
+    SelectGeneratedEmailRequest,
+    SelectGeneratedEmailResponse,
     SummarizeEmailRequest,
     SummarizeEmailResponse,
+    TemplateGenerateEmailRequest,
+    TemplateGenerateEmailResponse,
 )
 
 logger = get_logger(__name__)
@@ -92,10 +102,35 @@ class EmailAIService:
         )
         return parsed, completion.content, completion.model
 
+    def enhance_prompt(
+        self, *, user_id: int, payload: EnhancePromptRequest
+    ) -> EnhancePromptResponse:
+        """Enhance a rough user prompt without creating history or draft records."""
+        clean_prompt = sanitize_user_input(payload.prompt, max_length=10_000)
+        detect_prompt_injection(clean_prompt)
+
+        prompt_pair = build_enhance_prompt(
+            prompt=clean_prompt,
+            tone=payload.tone,
+            language=payload.language,
+            length=payload.length,
+        )
+        parsed, _, _ = self._run_json_operation(
+            operation="enhance_prompt",
+            prompt_pair=prompt_pair,
+            user_id=user_id,
+            draft_id=None,
+        )
+        enhanced = _require_str(parsed, "enhanced_prompt")
+        return EnhancePromptResponse(
+            original_prompt=clean_prompt,
+            enhanced_prompt=enhanced,
+        )
+
     def generate_email(
         self, *, user_id: int, payload: GenerateEmailRequest
     ) -> GenerateEmailResponse:
-        """Generate a new email from a user prompt and record user-scoped history."""
+        """Generate two distinct email alternatives and create one history entry."""
         self._validate_draft_exists(payload.draft_id, user_id)
         clean_prompt = sanitize_user_input(payload.prompt, max_length=10_000)
         detect_prompt_injection(clean_prompt)
@@ -114,6 +149,8 @@ class EmailAIService:
         prompt_pair = build_generate_prompt(
             prompt=clean_prompt,
             tone=payload.tone,
+            language=payload.language,
+            length=payload.length,
             context=clean_context,
             recipient=clean_recipient,
         )
@@ -124,8 +161,29 @@ class EmailAIService:
             draft_id=payload.draft_id,
         )
 
-        subject = _require_str(parsed, "subject")
-        body = _require_str(parsed, "body")
+        raw_alternatives = parsed.get("alternatives")
+        if not isinstance(raw_alternatives, list) or len(raw_alternatives) != 2:
+            logger.warning(
+                "AI generate returned invalid alternatives structure (keys=%s, count=%s)",
+                list(parsed.keys()),
+                len(raw_alternatives) if isinstance(raw_alternatives, list) else None,
+            )
+            raise ExternalServiceError(
+                "AI did not return two valid email alternatives."
+            )
+
+        alternatives: List[GeneratedEmailOption] = []
+        for item in raw_alternatives:
+            if not isinstance(item, dict):
+                raise ExternalServiceError(
+                    "AI returned an unexpected response structure."
+                )
+            alternatives.append(
+                GeneratedEmailOption(
+                    subject=_require_str(item, "subject"),
+                    body=_require_str(item, "body"),
+                )
+            )
 
         history = self.history_repo.create(
             user_id=user_id,
@@ -134,66 +192,186 @@ class EmailAIService:
             input_text=clean_prompt,
             output_text=raw_output,
             model_used=model_used,
-            metadata_json=json.dumps({"tone": payload.tone, "context": clean_context}),
+            metadata_json=json.dumps(
+                {
+                    "tone": payload.tone,
+                    "language": payload.language,
+                    "length": payload.length,
+                    "context": clean_context,
+                }
+            ),
         )
         return GenerateEmailResponse(
-            subject=subject,
-            body=body,
+            alternatives=alternatives,
             model_used=model_used,
             history_id=history.id,
             draft_id=payload.draft_id,
         )
 
-    def rewrite_email(
-        self, *, user_id: int, payload: RewriteEmailRequest
-    ) -> RewriteEmailResponse:
-        """Rewrite an existing email in the target tone and record user-scoped history."""
+    def generate_from_template(
+        self, *, user_id: int, payload: TemplateGenerateEmailRequest
+    ) -> TemplateGenerateEmailResponse:
+        """Generate a single personalized email from a template and persist one history entry."""
         self._validate_draft_exists(payload.draft_id, user_id)
-        clean_email = sanitize_user_input(payload.email_text, max_length=15_000)
-        detect_prompt_injection(clean_email)
+        clean_name = sanitize_user_input(payload.template_name, max_length=120)
+        clean_purpose = sanitize_user_input(payload.template_purpose, max_length=500)
+        clean_subject = sanitize_user_input(payload.template_subject, max_length=500)
+        clean_body = sanitize_user_input(payload.template_body, max_length=10_000)
+        clean_context = sanitize_user_input(payload.user_context, max_length=5_000)
+        detect_prompt_injection(clean_context)
 
-        clean_instructions = (
-            sanitize_user_input(payload.instructions, max_length=2_000)
-            if payload.instructions
-            else None
-        )
-        if clean_instructions:
-            detect_prompt_injection(clean_instructions)
-
-        prompt_pair = build_rewrite_prompt(
-            email_text=clean_email,
+        prompt_pair = build_template_generate_prompt(
+            template_name=clean_name,
+            template_purpose=clean_purpose,
+            template_subject=clean_subject,
+            template_body=clean_body,
+            user_context=clean_context,
             tone=payload.tone,
-            instructions=clean_instructions,
+            language=payload.language,
+            length=payload.length,
         )
-        parsed, raw_output, model_used = self._run_json_operation(
-            operation="rewrite",
+        parsed, _, model_used = self._run_json_operation(
+            operation="generate_template",
             prompt_pair=prompt_pair,
             user_id=user_id,
             draft_id=payload.draft_id,
         )
 
-        raw_subject = parsed.get("subject")
-        subject = (
-            raw_subject.strip()
-            if isinstance(raw_subject, str) and raw_subject.strip()
-            else None
-        )
+        subject = _require_str(parsed, "subject")
         body = _require_str(parsed, "body")
+        final_output = json.dumps({"subject": subject, "body": body})
 
         history = self.history_repo.create(
             user_id=user_id,
             draft_id=payload.draft_id,
-            operation="rewrite",
-            input_text=clean_email,
-            output_text=raw_output,
+            operation="generate",
+            input_text=f"Template: {clean_name}\n\nContext:\n{clean_context}",
+            output_text=final_output,
             model_used=model_used,
-            metadata_json=json.dumps({"tone": payload.tone}),
+            metadata_json=json.dumps(
+                {
+                    "tone": payload.tone,
+                    "language": payload.language,
+                    "length": payload.length,
+                    "template_name": clean_name,
+                }
+            ),
         )
-        return RewriteEmailResponse(
+        return TemplateGenerateEmailResponse(
+            subject=subject,
+            body=body,
+            template_name=clean_name,
+            model_used=model_used,
+            history_id=history.id,
+            draft_id=payload.draft_id,
+        )
+
+    def select_generated_email(
+        self, *, user_id: int, payload: SelectGeneratedEmailRequest
+    ) -> SelectGeneratedEmailResponse:
+        """Persist the user-selected alternative on the existing Generate history entry."""
+        entry = self.history_repo.get_by_id_for_user(payload.history_id, user_id)
+        if entry is None:
+            raise NotFoundError(f"History entry with id {payload.history_id} not found.")
+
+        final_json = json.dumps(
+            {"subject": payload.subject, "body": payload.body}
+        )
+        self.history_repo.update_output(entry, output_text=final_json)
+        return SelectGeneratedEmailResponse(
+            subject=payload.subject,
+            body=payload.body,
+            history_id=entry.id,
+        )
+
+    def regenerate_email(
+        self, *, user_id: int, payload: RegenerateEmailRequest
+    ) -> RegenerateEmailResponse:
+        """Regenerate the selected email alternative using modification instructions."""
+        self._validate_draft_exists(payload.draft_id, user_id)
+
+        existing_entry = None
+        if payload.history_id is not None:
+            existing_entry = self.history_repo.get_by_id_for_user(
+                payload.history_id, user_id
+            )
+            if existing_entry is None:
+                raise NotFoundError(
+                    f"History entry with id {payload.history_id} not found."
+                )
+
+        clean_prompt = sanitize_user_input(payload.original_prompt, max_length=10_000)
+        clean_subject = sanitize_user_input(payload.selected_subject, max_length=500)
+        clean_body = sanitize_user_input(payload.selected_body, max_length=50_000)
+        clean_instructions = sanitize_user_input(
+            payload.modification_instructions, max_length=2_000
+        )
+        detect_prompt_injection(clean_prompt)
+        detect_prompt_injection(clean_instructions)
+
+        clean_context = (
+            sanitize_user_input(payload.context, max_length=200)
+            if payload.context
+            else None
+        )
+        clean_recipient = (
+            sanitize_user_input(payload.recipient, max_length=255)
+            if payload.recipient
+            else None
+        )
+
+        prompt_pair = build_regenerate_prompt(
+            original_prompt=clean_prompt,
+            selected_subject=clean_subject,
+            selected_body=clean_body,
+            modification_instructions=clean_instructions,
+            tone=payload.tone,
+            language=payload.language,
+            length=payload.length,
+            context=clean_context,
+            recipient=clean_recipient,
+        )
+        parsed, raw_output, model_used = self._run_json_operation(
+            operation="regenerate",
+            prompt_pair=prompt_pair,
+            user_id=user_id,
+            draft_id=payload.draft_id,
+        )
+
+        subject = _require_str(parsed, "subject")
+        body = _require_str(parsed, "body")
+        metadata = json.dumps(
+            {
+                "tone": payload.tone,
+                "language": payload.language,
+                "length": payload.length,
+                "context": clean_context,
+                "regenerated": True,
+            }
+        )
+
+        if existing_entry is not None:
+            self.history_repo.update_output(
+                existing_entry, output_text=raw_output, metadata_json=metadata
+            )
+            history_id = existing_entry.id
+        else:
+            created = self.history_repo.create(
+                user_id=user_id,
+                draft_id=payload.draft_id,
+                operation="generate",
+                input_text=clean_prompt,
+                output_text=raw_output,
+                model_used=model_used,
+                metadata_json=metadata,
+            )
+            history_id = created.id
+
+        return RegenerateEmailResponse(
             subject=subject,
             body=body,
             model_used=model_used,
-            history_id=history.id,
+            history_id=history_id,
             draft_id=payload.draft_id,
         )
 
@@ -205,7 +383,11 @@ class EmailAIService:
         clean_email = sanitize_user_input(payload.email_text, max_length=20_000)
         detect_prompt_injection(clean_email)
 
-        prompt_pair = build_summarize_prompt(email_text=clean_email)
+        prompt_pair = build_summarize_prompt(
+            email_text=clean_email,
+            language=payload.language,
+            detail=payload.detail,
+        )
         parsed, raw_output, model_used = self._run_json_operation(
             operation="summarize",
             prompt_pair=prompt_pair,
@@ -224,6 +406,12 @@ class EmailAIService:
             input_text=clean_email,
             output_text=raw_output,
             model_used=model_used,
+            metadata_json=json.dumps(
+                {
+                    "language": payload.language,
+                    "detail": payload.detail,
+                }
+            ),
         )
         return SummarizeEmailResponse(
             summary=summary,
@@ -242,7 +430,11 @@ class EmailAIService:
         clean_email = sanitize_user_input(payload.email_text, max_length=15_000)
         detect_prompt_injection(clean_email)
 
-        prompt_pair = build_improve_prompt(email_text=clean_email)
+        detection = detect_email_language(clean_email)
+        prompt_pair = build_improve_prompt(
+            email_text=clean_email,
+            detection=detection,
+        )
         parsed, raw_output, model_used = self._run_json_operation(
             operation="improve",
             prompt_pair=prompt_pair,
@@ -260,6 +452,12 @@ class EmailAIService:
             input_text=clean_email,
             output_text=raw_output,
             model_used=model_used,
+            metadata_json=json.dumps(
+                {
+                    "detected_language": detection.primary_language,
+                    "is_mixed": detection.is_mixed,
+                }
+            ),
         )
         return ImproveEmailResponse(
             improved_text=improved_text,

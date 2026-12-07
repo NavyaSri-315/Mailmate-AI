@@ -7,6 +7,7 @@ import HistoryPage from "../pages/HistoryPage";
 import LoginPage from "../pages/LoginPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import RegisterPage from "../pages/RegisterPage";
+import TemplatesPage from "../pages/TemplatesPage";
 import WorkspacePage from "../pages/WorkspacePage";
 
 export default function AppRoutes() {
@@ -20,6 +21,7 @@ export default function AppRoutes() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="/" element={<WorkspacePage />} />
+          <Route path="/templates" element={<TemplatesPage />} />
           <Route path="/drafts" element={<DraftsPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="*" element={<NotFoundPage />} />
