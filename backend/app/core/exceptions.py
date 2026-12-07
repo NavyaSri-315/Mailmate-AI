@@ -47,6 +47,28 @@ class NotFoundError(AppException):
         )
 
 
+class UnauthorizedError(AppException):
+    """Raised when authentication credentials are missing, invalid, or expired."""
+
+    def __init__(self, message: str = "Authentication required.") -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            error_code="UNAUTHORIZED",
+        )
+
+
+class ConflictError(AppException):
+    """Raised when a resource conflicts with an existing record (e.g., duplicate email)."""
+
+    def __init__(self, message: str = "Resource already exists.") -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_409_CONFLICT,
+            error_code="CONFLICT",
+        )
+
+
 class ExternalServiceError(AppException):
     """Raised when an upstream external API (e.g., Groq) fails or times out."""
 

@@ -10,14 +10,21 @@ from app.db.base import Base, UTCDateTime, utc_now
 
 if TYPE_CHECKING:
     from app.db.models.email_draft import EmailDraft
+    from app.db.models.user import User
 
 
 class EmailHistory(Base):
-    """Audit log entry for an AI email generation or transformation."""
+    """Audit log entry for an AI email generation or transformation owned by a user."""
 
     __tablename__ = "email_history"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     draft_id: Mapped[Optional[int]] = mapped_column(
         Integer,
         ForeignKey("email_drafts.id", ondelete="SET NULL"),
@@ -33,6 +40,7 @@ class EmailHistory(Base):
         UTCDateTime, nullable=False, default=utc_now
     )
 
+    user: Mapped["User"] = relationship("User", back_populates="history_entries")
     draft: Mapped[Optional["EmailDraft"]] = relationship(
         "EmailDraft",
         back_populates="history_entries",

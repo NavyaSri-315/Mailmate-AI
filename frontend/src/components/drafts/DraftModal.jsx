@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { formatUtcDate } from "../../utils/dateFormat";
+import ModalBackdrop from "../common/ModalBackdrop";
 import CopyButton from "../CopyButton";
 
 const STATUS_OPTIONS = ["draft", "ready", "sent", "archived"];
@@ -88,15 +89,21 @@ export default function DraftModal({
         : draft?.title || draft?.subject || `Draft #${draft?.id}`;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+    <ModalBackdrop
+      isOpen
+      isDisabled={isBusy}
+      onClose={onClose}
+      labelledBy="draft-modal-title"
     >
       <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">{heading}</h2>
+            <h2
+              id="draft-modal-title"
+              className="text-lg font-semibold text-slate-900"
+            >
+              {heading}
+            </h2>
             {draft && (
               <p className="mt-0.5 text-xs text-slate-500">
                 Last updated {formatUtcDate(draft.updated_at)}
@@ -309,6 +316,6 @@ export default function DraftModal({
           </form>
         )}
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

@@ -1,4 +1,4 @@
-"""Business logic for managing email drafts and querying operation history."""
+"""Business logic for user-scoped email drafts and operation history."""
 
 from typing import Optional
 
@@ -16,7 +16,7 @@ from app.schemas.draft import (
 
 
 class DraftService:
-    """Coordinates draft CRUD operations and history queries."""
+    """Coordinates user-scoped draft CRUD operations and history queries."""
 
     def __init__(
         self,
@@ -26,9 +26,10 @@ class DraftService:
         self.draft_repo = draft_repo
         self.history_repo = history_repo
 
-    def create_draft(self, payload: DraftCreate) -> DraftResponse:
-        """Create and return a new email draft."""
+    def create_draft(self, *, user_id: int, payload: DraftCreate) -> DraftResponse:
+        """Create and return a new email draft owned by user_id."""
         draft = self.draft_repo.create(
+            user_id=user_id,
             title=payload.title,
             subject=payload.subject,
             body=payload.body,
@@ -39,17 +40,21 @@ class DraftService:
         )
         return DraftResponse.model_validate(draft)
 
-    def get_draft(self, draft_id: int) -> DraftResponse:
-        """Retrieve a draft by ID or raise NotFoundError."""
-        draft = self.draft_repo.get_by_id(draft_id)
+    def get_draft(self, *, user_id: int, draft_id: int) -> DraftResponse:
+        """Retrieve a draft owned by user_id or raise NotFoundError."""
+        draft = self.draft_repo.get_by_id_for_user(draft_id, user_id)
         if draft is None:
             raise NotFoundError(f"Draft with id {draft_id} not found.")
         return DraftResponse.model_validate(draft)
 
-    def list_drafts(self, *, skip: int = 0, limit: int = 20) -> DraftListResponse:
-        """Return paginated drafts and total matching record count."""
-        drafts = self.draft_repo.list_all(skip=skip, limit=limit)
-        total_count = self.draft_repo.count_all()
+    def list_drafts(
+        self, *, user_id: int, skip: int = 0, limit: int = 20
+    ) -> DraftListResponse:
+        """Return paginated drafts owned by user_id and total matching count."""
+        drafts = self.draft_repo.list_all_for_user(
+            user_id=user_id, skip=skip, limit=limit
+        )
+        total_count = self.draft_repo.count_all_for_user(user_id=user_id)
         return DraftListResponse(
             items=[DraftResponse.model_validate(d) for d in drafts],
             skip=skip,
@@ -57,22 +62,24 @@ class DraftService:
             count=total_count,
         )
 
-    def update_draft(self, draft_id: int, payload: DraftUpdate) -> DraftResponse:
-        """Partially update an existing draft."""
+    def update_draft(
+        self, *, user_id: int, draft_id: int, payload: DraftUpdate
+    ) -> DraftResponse:
+        """Partially update an existing draft owned by user_id."""
         updates = payload.model_dump(exclude_unset=True)
         if not updates:
             raise BadRequestError("No fields provided for update.")
 
-        draft = self.draft_repo.get_by_id(draft_id)
+        draft = self.draft_repo.get_by_id_for_user(draft_id, user_id)
         if draft is None:
             raise NotFoundError(f"Draft with id {draft_id} not found.")
 
         updated = self.draft_repo.update(draft, updates)
         return DraftResponse.model_validate(updated)
 
-    def delete_draft(self, draft_id: int) -> None:
-        """Delete a draft by ID or raise NotFoundError."""
-        draft = self.draft_repo.get_by_id(draft_id)
+    def delete_draft(self, *, user_id: int, draft_id: int) -> None:
+        """Delete a draft owned by user_id or raise NotFoundError."""
+        draft = self.draft_repo.get_by_id_for_user(draft_id, user_id)
         if draft is None:
             raise NotFoundError(f"Draft with id {draft_id} not found.")
         self.draft_repo.delete(draft)
@@ -80,15 +87,18 @@ class DraftService:
     def list_history(
         self,
         *,
+        user_id: int,
         draft_id: Optional[int] = None,
         skip: int = 0,
         limit: int = 20,
     ) -> HistoryListResponse:
-        """Return paginated email operation history and total matching count."""
-        entries = self.history_repo.list_all(
-            draft_id=draft_id, skip=skip, limit=limit
+        """Return paginated email operation history owned by user_id."""
+        entries = self.history_repo.list_all_for_user(
+            user_id=user_id, draft_id=draft_id, skip=skip, limit=limit
         )
-        total_count = self.history_repo.count_all(draft_id=draft_id)
+        total_count = self.history_repo.count_all_for_user(
+            user_id=user_id, draft_id=draft_id
+        )
         return HistoryListResponse(
             items=[HistoryResponse.model_validate(e) for e in entries],
             skip=skip,

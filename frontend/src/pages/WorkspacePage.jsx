@@ -11,11 +11,13 @@ export default function WorkspacePage() {
     validationError,
     apiError,
     result,
+    editedResult,
     isSavingDraft,
     savedDraft,
     saveDraftError,
     selectOperation,
     updateField,
+    updateResultField,
     reset,
     submit,
     saveGeneratedDraft,
@@ -57,6 +59,8 @@ export default function WorkspacePage() {
           isLoading={isLoading}
           apiError={apiError}
           result={result}
+          editedResult={editedResult}
+          onEditResultField={updateResultField}
           isSavingDraft={isSavingDraft}
           savedDraft={savedDraft}
           saveDraftError={saveDraftError}

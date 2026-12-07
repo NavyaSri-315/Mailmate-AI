@@ -1,4 +1,5 @@
 import { formatUtcDate } from "../../utils/dateFormat";
+import ModalBackdrop from "../common/ModalBackdrop";
 import CopyButton from "../CopyButton";
 
 function formatOutputText(rawOutput) {
@@ -17,15 +18,18 @@ export default function HistoryDetailModal({ entry, onClose }) {
   const formattedOutput = formatOutputText(entry.output_text);
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+    <ModalBackdrop
+      isOpen={Boolean(entry)}
+      onClose={onClose}
+      labelledBy="history-modal-title"
     >
       <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
-            <h2 className="text-lg font-semibold capitalize text-slate-900">
+            <h2
+              id="history-modal-title"
+              className="text-lg font-semibold capitalize text-slate-900"
+            >
               {entry.operation} Operation #{entry.id}
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
@@ -109,6 +113,6 @@ export default function HistoryDetailModal({ entry, onClose }) {
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

@@ -1,4 +1,4 @@
-"""Unit tests for EmailAIService with mocked GroqClient."""
+"""Unit tests for user-scoped EmailAIService with mocked GroqClient."""
 
 from unittest.mock import MagicMock
 
@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.client import AICompletionResult
 from app.core.exceptions import ExternalServiceError, NotFoundError
+from app.db.models.user import User
 from app.repositories.draft_repository import DraftRepository
 from app.repositories.history_repository import HistoryRepository
 from app.schemas.email_ai import (
@@ -22,7 +23,7 @@ def _make_service(db_session: Session, content: str) -> tuple[EmailAIService, Ma
     mock_groq = MagicMock()
     mock_groq.chat_completion.return_value = AICompletionResult(
         content=content,
-        model="llama-3.3-70b-versatile",
+        model="openai/gpt-oss-20b",
         prompt_tokens=20,
         completion_tokens=30,
     )
@@ -34,55 +35,73 @@ def _make_service(db_session: Session, content: str) -> tuple[EmailAIService, Ma
     return service, mock_groq
 
 
-def test_generate_email_persists_history(db_session: Session) -> None:
-    """generate_email returns subject/body and saves an EmailHistory record."""
+def test_generate_email_persists_history(
+    db_session: Session, test_user: User
+) -> None:
+    """generate_email returns subject/body and saves a user-scoped EmailHistory record."""
     service, _ = _make_service(
         db_session, '{"subject": "Project Kickoff", "body": "Hi team, let us start."}'
     )
     res = service.generate_email(
-        GenerateEmailRequest(prompt="Announce project kickoff", tone="professional")
+        user_id=test_user.id,
+        payload=GenerateEmailRequest(
+            prompt="Announce project kickoff", tone="professional"
+        ),
     )
 
     assert res.subject == "Project Kickoff"
     assert res.body == "Hi team, let us start."
-    assert res.model_used == "llama-3.3-70b-versatile"
+    assert res.model_used == "openai/gpt-oss-20b"
     assert res.history_id >= 1
 
-    history = HistoryRepository(db_session).get_by_id(res.history_id)
+    history = HistoryRepository(db_session).get_by_id_for_user(
+        res.history_id, test_user.id
+    )
     assert history is not None
     assert history.operation == "generate"
+    assert history.user_id == test_user.id
 
 
-def test_rewrite_email_with_draft_association(db_session: Session) -> None:
-    """rewrite_email links history to draft_id when provided."""
-    draft = DraftRepository(db_session).create(body="Send the report ASAP.")
+def test_rewrite_email_with_draft_association(
+    db_session: Session, test_user: User
+) -> None:
+    """rewrite_email links history to draft_id when owned by user."""
+    draft = DraftRepository(db_session).create(
+        user_id=test_user.id, body="Send the report ASAP."
+    )
     service, _ = _make_service(
         db_session, '{"subject": "", "body": "Could you please share the report?"}'
     )
     res = service.rewrite_email(
-        RewriteEmailRequest(
+        user_id=test_user.id,
+        payload=RewriteEmailRequest(
             email_text="Send the report ASAP.",
             tone="polite",
             draft_id=draft.id,
-        )
+        ),
     )
 
     assert res.subject is None
     assert res.body == "Could you please share the report?"
     assert res.draft_id == draft.id
-    history = HistoryRepository(db_session).get_by_id(res.history_id)
+    history = HistoryRepository(db_session).get_by_id_for_user(
+        res.history_id, test_user.id
+    )
     assert history is not None
     assert history.draft_id == draft.id
 
 
-def test_summarize_and_improve_email(db_session: Session) -> None:
+def test_summarize_and_improve_email(
+    db_session: Session, test_user: User
+) -> None:
     """summarize_email and improve_email parse structured fields and log history."""
     sum_service, _ = _make_service(
         db_session,
         '{"summary": "Budget approved.", "key_points": ["Q4 approved"], "action_items": ["Send invoice"]}',
     )
     sum_res = sum_service.summarize_email(
-        SummarizeEmailRequest(email_text="Long budget discussion...")
+        user_id=test_user.id,
+        payload=SummarizeEmailRequest(email_text="Long budget discussion..."),
     )
     assert sum_res.summary == "Budget approved."
     assert sum_res.key_points == ["Q4 approved"]
@@ -93,32 +112,35 @@ def test_summarize_and_improve_email(db_session: Session) -> None:
         '{"improved_text": "I have a question.", "changes_summary": ["Fixed verb agreement"]}',
     )
     imp_res = imp_service.improve_email(
-        ImproveEmailRequest(email_text="I has a question.")
+        user_id=test_user.id,
+        payload=ImproveEmailRequest(email_text="I has a question."),
     )
     assert imp_res.improved_text == "I have a question."
     assert imp_res.changes_summary == ["Fixed verb agreement"]
 
 
 def test_missing_draft_id_raises_not_found_without_calling_ai(
-    db_session: Session,
+    db_session: Session, test_user: User
 ) -> None:
     """Nonexistent draft_id fails fast with NotFoundError and skips Groq."""
     service, mock_groq = _make_service(db_session, '{"subject": "A", "body": "B"}')
 
     with pytest.raises(NotFoundError):
         service.generate_email(
-            GenerateEmailRequest(prompt="Write email", draft_id=99999)
+            user_id=test_user.id,
+            payload=GenerateEmailRequest(prompt="Write email", draft_id=99999),
         )
 
     mock_groq.chat_completion.assert_not_called()
-    assert HistoryRepository(db_session).list_all() == []
+    assert HistoryRepository(db_session).list_all_for_user(user_id=test_user.id) == []
 
 
-def test_failed_or_malformed_ai_does_not_create_history(db_session: Session) -> None:
+def test_failed_or_malformed_ai_does_not_create_history(
+    db_session: Session, test_user: User
+) -> None:
     """AI errors or missing JSON fields must not leave misleading history rows."""
     history_repo = HistoryRepository(db_session)
 
-    # Case 1: GroqClient raises ExternalServiceError
     failing_groq = MagicMock()
     failing_groq.chat_completion.side_effect = ExternalServiceError("Groq timeout")
     failing_service = EmailAIService(
@@ -127,28 +149,33 @@ def test_failed_or_malformed_ai_does_not_create_history(db_session: Session) -> 
         draft_repo=DraftRepository(db_session),
     )
     with pytest.raises(ExternalServiceError):
-        failing_service.generate_email(GenerateEmailRequest(prompt="Hello"))
-    assert history_repo.list_all() == []
+        failing_service.generate_email(
+            user_id=test_user.id, payload=GenerateEmailRequest(prompt="Hello")
+        )
+    assert history_repo.list_all_for_user(user_id=test_user.id) == []
 
-    # Case 2: Groq returns JSON missing required 'body' key
     bad_json_service, _ = _make_service(db_session, '{"subject": "Only subject"}')
     with pytest.raises(ExternalServiceError):
-        bad_json_service.generate_email(GenerateEmailRequest(prompt="Hello"))
-    assert history_repo.list_all() == []
+        bad_json_service.generate_email(
+            user_id=test_user.id, payload=GenerateEmailRequest(prompt="Hello")
+        )
+    assert history_repo.list_all_for_user(user_id=test_user.id) == []
 
-    # Case 3: summarize_email with non-list key_points
     bad_sum_service, _ = _make_service(
         db_session,
         '{"summary": "Ok", "key_points": "not-a-list", "action_items": []}',
     )
     with pytest.raises(ExternalServiceError):
-        bad_sum_service.summarize_email(SummarizeEmailRequest(email_text="Hello"))
-    assert history_repo.list_all() == []
+        bad_sum_service.summarize_email(
+            user_id=test_user.id, payload=SummarizeEmailRequest(email_text="Hello")
+        )
+    assert history_repo.list_all_for_user(user_id=test_user.id) == []
 
-    # Case 4: improve_email with blank improved_text
     bad_imp_service, _ = _make_service(
         db_session, '{"improved_text": "   ", "changes_summary": []}'
     )
     with pytest.raises(ExternalServiceError):
-        bad_imp_service.improve_email(ImproveEmailRequest(email_text="Hello"))
-    assert history_repo.list_all() == []
+        bad_imp_service.improve_email(
+            user_id=test_user.id, payload=ImproveEmailRequest(email_text="Hello")
+        )
+    assert history_repo.list_all_for_user(user_id=test_user.id) == []

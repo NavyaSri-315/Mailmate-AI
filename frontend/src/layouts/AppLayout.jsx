@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { checkHealth } from "../api/emailApi";
 import StatusBadge from "../components/StatusBadge";
+import { useAuth } from "../context/AuthContext";
 
 const NAV_ITEMS = [
   { to: "/", label: "AI Workspace", end: true },
@@ -11,6 +12,8 @@ const NAV_ITEMS = [
 
 export default function AppLayout() {
   const [apiStatus, setApiStatus] = useState("checking");
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
 
   useEffect(() => {
     let active = true;
@@ -26,10 +29,15 @@ export default function AppLayout() {
     };
   }, []);
 
+  const handleLogout = () => {
+    logout();
+    navigate("/login", { replace: true });
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">
               M
@@ -63,7 +71,23 @@ export default function AppLayout() {
             ))}
           </nav>
 
-          <StatusBadge status={apiStatus} />
+          <div className="flex items-center gap-3">
+            <StatusBadge status={apiStatus} />
+            {user && (
+              <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
+                <span className="hidden text-xs font-medium text-slate-700 md:inline">
+                  {user.full_name || user.email}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Logout
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 

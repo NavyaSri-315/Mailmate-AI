@@ -1,4 +1,4 @@
-"""Service layer orchestrating Priority 1 AI email operations."""
+"""Service layer orchestrating user-scoped Priority 1 AI email operations."""
 
 import json
 from typing import Any, Dict, List, Optional, Tuple
@@ -49,7 +49,7 @@ def _require_str_list(data: Dict[str, Any], key: str) -> List[str]:
 
 
 class EmailAIService:
-    """Coordinates guardrails, prompts, Groq inference, parsing, and history logging."""
+    """Coordinates guardrails, prompts, Groq inference, parsing, and user-scoped history."""
 
     def __init__(
         self,
@@ -61,8 +61,11 @@ class EmailAIService:
         self.history_repo = history_repo
         self.draft_repo = draft_repo
 
-    def _validate_draft_exists(self, draft_id: Optional[int]) -> None:
-        if draft_id is not None and self.draft_repo.get_by_id(draft_id) is None:
+    def _validate_draft_exists(self, draft_id: Optional[int], user_id: int) -> None:
+        if (
+            draft_id is not None
+            and self.draft_repo.get_by_id_for_user(draft_id, user_id) is None
+        ):
             raise NotFoundError(f"Draft with id {draft_id} not found.")
 
     def _run_json_operation(
@@ -70,7 +73,7 @@ class EmailAIService:
         *,
         operation: str,
         prompt_pair: PromptPair,
-        raw_input: str,
+        user_id: int,
         draft_id: Optional[int],
     ) -> Tuple[Dict[str, Any], str, str]:
         """Execute Groq completion and parse JSON without persisting on failure."""
@@ -81,16 +84,19 @@ class EmailAIService:
         )
         parsed = parse_json_response(completion.content)
         logger.info(
-            "AI operation '%s' completed (model=%s, draft_id=%s)",
+            "AI operation '%s' completed (model=%s, user_id=%s, draft_id=%s)",
             operation,
             completion.model,
+            user_id,
             draft_id,
         )
         return parsed, completion.content, completion.model
 
-    def generate_email(self, payload: GenerateEmailRequest) -> GenerateEmailResponse:
-        """Generate a new email from a user prompt and record history."""
-        self._validate_draft_exists(payload.draft_id)
+    def generate_email(
+        self, *, user_id: int, payload: GenerateEmailRequest
+    ) -> GenerateEmailResponse:
+        """Generate a new email from a user prompt and record user-scoped history."""
+        self._validate_draft_exists(payload.draft_id, user_id)
         clean_prompt = sanitize_user_input(payload.prompt, max_length=10_000)
         detect_prompt_injection(clean_prompt)
 
@@ -114,7 +120,7 @@ class EmailAIService:
         parsed, raw_output, model_used = self._run_json_operation(
             operation="generate",
             prompt_pair=prompt_pair,
-            raw_input=clean_prompt,
+            user_id=user_id,
             draft_id=payload.draft_id,
         )
 
@@ -122,6 +128,7 @@ class EmailAIService:
         body = _require_str(parsed, "body")
 
         history = self.history_repo.create(
+            user_id=user_id,
             draft_id=payload.draft_id,
             operation="generate",
             input_text=clean_prompt,
@@ -137,9 +144,11 @@ class EmailAIService:
             draft_id=payload.draft_id,
         )
 
-    def rewrite_email(self, payload: RewriteEmailRequest) -> RewriteEmailResponse:
-        """Rewrite an existing email in the target tone and record history."""
-        self._validate_draft_exists(payload.draft_id)
+    def rewrite_email(
+        self, *, user_id: int, payload: RewriteEmailRequest
+    ) -> RewriteEmailResponse:
+        """Rewrite an existing email in the target tone and record user-scoped history."""
+        self._validate_draft_exists(payload.draft_id, user_id)
         clean_email = sanitize_user_input(payload.email_text, max_length=15_000)
         detect_prompt_injection(clean_email)
 
@@ -159,7 +168,7 @@ class EmailAIService:
         parsed, raw_output, model_used = self._run_json_operation(
             operation="rewrite",
             prompt_pair=prompt_pair,
-            raw_input=clean_email,
+            user_id=user_id,
             draft_id=payload.draft_id,
         )
 
@@ -172,6 +181,7 @@ class EmailAIService:
         body = _require_str(parsed, "body")
 
         history = self.history_repo.create(
+            user_id=user_id,
             draft_id=payload.draft_id,
             operation="rewrite",
             input_text=clean_email,
@@ -187,9 +197,11 @@ class EmailAIService:
             draft_id=payload.draft_id,
         )
 
-    def summarize_email(self, payload: SummarizeEmailRequest) -> SummarizeEmailResponse:
-        """Summarize an email into a concise overview, key points, and action items."""
-        self._validate_draft_exists(payload.draft_id)
+    def summarize_email(
+        self, *, user_id: int, payload: SummarizeEmailRequest
+    ) -> SummarizeEmailResponse:
+        """Summarize an email and record user-scoped history."""
+        self._validate_draft_exists(payload.draft_id, user_id)
         clean_email = sanitize_user_input(payload.email_text, max_length=20_000)
         detect_prompt_injection(clean_email)
 
@@ -197,7 +209,7 @@ class EmailAIService:
         parsed, raw_output, model_used = self._run_json_operation(
             operation="summarize",
             prompt_pair=prompt_pair,
-            raw_input=clean_email,
+            user_id=user_id,
             draft_id=payload.draft_id,
         )
 
@@ -206,6 +218,7 @@ class EmailAIService:
         action_items = _require_str_list(parsed, "action_items")
 
         history = self.history_repo.create(
+            user_id=user_id,
             draft_id=payload.draft_id,
             operation="summarize",
             input_text=clean_email,
@@ -221,9 +234,11 @@ class EmailAIService:
             draft_id=payload.draft_id,
         )
 
-    def improve_email(self, payload: ImproveEmailRequest) -> ImproveEmailResponse:
-        """Correct grammar and improve clarity of an email, recording history."""
-        self._validate_draft_exists(payload.draft_id)
+    def improve_email(
+        self, *, user_id: int, payload: ImproveEmailRequest
+    ) -> ImproveEmailResponse:
+        """Correct grammar and improve clarity, recording user-scoped history."""
+        self._validate_draft_exists(payload.draft_id, user_id)
         clean_email = sanitize_user_input(payload.email_text, max_length=15_000)
         detect_prompt_injection(clean_email)
 
@@ -231,7 +246,7 @@ class EmailAIService:
         parsed, raw_output, model_used = self._run_json_operation(
             operation="improve",
             prompt_pair=prompt_pair,
-            raw_input=clean_email,
+            user_id=user_id,
             draft_id=payload.draft_id,
         )
 
@@ -239,6 +254,7 @@ class EmailAIService:
         changes_summary = _require_str_list(parsed, "changes_summary")
 
         history = self.history_repo.create(
+            user_id=user_id,
             draft_id=payload.draft_id,
             operation="improve",
             input_text=clean_email,

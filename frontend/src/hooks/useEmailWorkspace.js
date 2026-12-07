@@ -46,6 +46,7 @@ export function useEmailWorkspace() {
   const [validationError, setValidationError] = useState("");
   const [apiError, setApiError] = useState(null);
   const [result, setResult] = useState(null);
+  const [editedResult, setEditedResult] = useState(null);
 
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [savedDraft, setSavedDraft] = useState(null);
@@ -58,6 +59,7 @@ export function useEmailWorkspace() {
     setValidationError("");
     setApiError(null);
     setResult(null);
+    setEditedResult(null);
     setSavedDraft(null);
     setSaveDraftError("");
   };
@@ -67,12 +69,19 @@ export function useEmailWorkspace() {
     if (validationError) setValidationError("");
   };
 
+  const updateResultField = (field, value) => {
+    setEditedResult((prev) => (prev ? { ...prev, [field]: value } : prev));
+    if (savedDraft) setSavedDraft(null);
+    if (saveDraftError) setSaveDraftError("");
+  };
+
   const reset = () => {
     if (isLoading || isSavingDraft) return;
     setForm(INITIAL_FORM);
     setValidationError("");
     setApiError(null);
     setResult(null);
+    setEditedResult(null);
     setSavedDraft(null);
     setSaveDraftError("");
   };
@@ -145,6 +154,7 @@ export function useEmailWorkspace() {
       }
 
       setResult({ operation, data });
+      setEditedResult({ ...data });
     } catch (err) {
       setApiError({
         message: err.message || "An unexpected error occurred.",
@@ -159,8 +169,9 @@ export function useEmailWorkspace() {
     if (isLoading || isSavingDraft || savedDraft) return;
     if (result?.operation !== "generate") return;
 
-    const subject = result.data?.subject?.trim();
-    const body = result.data?.body?.trim();
+    const currentData = editedResult || result.data;
+    const subject = currentData?.subject?.trim();
+    const body = currentData?.body?.trim();
     if (!subject || !body) return;
 
     setIsSavingDraft(true);
@@ -196,11 +207,13 @@ export function useEmailWorkspace() {
     validationError,
     apiError,
     result,
+    editedResult,
     isSavingDraft,
     savedDraft,
     saveDraftError,
     selectOperation,
     updateField,
+    updateResultField,
     reset,
     submit,
     saveGeneratedDraft,

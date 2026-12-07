@@ -131,7 +131,43 @@ export default function HistoryPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="overflow-x-auto">
+            {/* Mobile card layout */}
+            <div className="space-y-3 md:hidden">
+              {items.map((entry) => (
+                <div
+                  key={entry.id}
+                  onClick={() => setSelectedEntry(entry)}
+                  className="cursor-pointer rounded-lg border border-slate-200 bg-white p-4 transition-colors hover:border-indigo-300 hover:bg-slate-50/70"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
+                        OP_BADGE[entry.operation] ||
+                        "bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      {entry.operation}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      {formatUtcDate(entry.created_at)}
+                    </span>
+                  </div>
+                  <p className="mt-2 line-clamp-2 text-xs text-slate-800">
+                    {entry.input_text}
+                  </p>
+                  <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+                    <span>
+                      {entry.draft_id ? `Draft #${entry.draft_id}` : "Standalone"} ·{" "}
+                      {entry.model_used}
+                    </span>
+                    <span className="font-medium text-indigo-600">Inspect</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop table layout */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -145,7 +181,11 @@ export default function HistoryPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {items.map((entry) => (
-                    <tr key={entry.id} className="hover:bg-slate-50/80">
+                    <tr
+                      key={entry.id}
+                      onClick={() => setSelectedEntry(entry)}
+                      className="cursor-pointer transition-colors hover:bg-slate-50/80"
+                    >
                       <td className="py-3.5 pr-4">
                         <span
                           className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${

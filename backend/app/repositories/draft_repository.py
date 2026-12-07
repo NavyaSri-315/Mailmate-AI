@@ -1,4 +1,4 @@
-"""Repository for EmailDraft persistence operations."""
+"""Repository for user-scoped EmailDraft persistence operations."""
 
 from typing import Any, List, Optional
 
@@ -10,7 +10,7 @@ from app.db.models.email_draft import EmailDraft
 
 
 class DraftRepository:
-    """Encapsulates CRUD queries for EmailDraft records."""
+    """Encapsulates CRUD queries for EmailDraft records scoped to a user."""
 
     _UPDATABLE_FIELDS = {
         "title",
@@ -28,6 +28,7 @@ class DraftRepository:
     def create(
         self,
         *,
+        user_id: int,
         body: str,
         title: Optional[str] = None,
         subject: Optional[str] = None,
@@ -36,8 +37,9 @@ class DraftRepository:
         category: Optional[str] = None,
         status: str = "draft",
     ) -> EmailDraft:
-        """Persist a new EmailDraft with explicit commit/rollback."""
+        """Persist a new EmailDraft owned by user_id with explicit commit/rollback."""
         draft = EmailDraft(
+            user_id=user_id,
             title=title,
             subject=subject,
             body=body,
@@ -55,24 +57,36 @@ class DraftRepository:
             self.db.rollback()
             raise
 
-    def get_by_id(self, draft_id: int) -> Optional[EmailDraft]:
-        """Return an EmailDraft by primary key, or None if not found."""
-        stmt = select(EmailDraft).where(EmailDraft.id == draft_id)
+    def get_by_id_for_user(
+        self, draft_id: int, user_id: int
+    ) -> Optional[EmailDraft]:
+        """Return an EmailDraft only if it belongs to user_id."""
+        stmt = select(EmailDraft).where(
+            EmailDraft.id == draft_id,
+            EmailDraft.user_id == user_id,
+        )
         return self.db.scalar(stmt)
 
-    def list_all(self, *, skip: int = 0, limit: int = 50) -> List[EmailDraft]:
-        """Return paginated EmailDraft records ordered by newest first."""
+    def list_all_for_user(
+        self, *, user_id: int, skip: int = 0, limit: int = 50
+    ) -> List[EmailDraft]:
+        """Return paginated EmailDraft records for user_id ordered by newest first."""
         stmt = (
             select(EmailDraft)
+            .where(EmailDraft.user_id == user_id)
             .order_by(EmailDraft.created_at.desc(), EmailDraft.id.desc())
             .offset(skip)
             .limit(limit)
         )
         return list(self.db.scalars(stmt).all())
 
-    def count_all(self) -> int:
-        """Return total number of EmailDraft records."""
-        stmt = select(func.count()).select_from(EmailDraft)
+    def count_all_for_user(self, *, user_id: int) -> int:
+        """Return total number of EmailDraft records owned by user_id."""
+        stmt = (
+            select(func.count())
+            .select_from(EmailDraft)
+            .where(EmailDraft.user_id == user_id)
+        )
         return int(self.db.scalar(stmt) or 0)
 
     def update(

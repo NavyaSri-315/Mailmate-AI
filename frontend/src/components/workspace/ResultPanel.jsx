@@ -20,12 +20,15 @@ function EmptyState({ operation }) {
 
 function SuccessContent({
   result,
+  editedResult,
+  onEditResultField,
   isSavingDraft,
   savedDraft,
   saveDraftError,
   onSaveDraft,
 }) {
-  const { operation, data } = result;
+  const { operation } = result;
+  const data = editedResult || result.data;
 
   if (operation === "generate" || operation === "rewrite") {
     const fullEmail = data.subject
@@ -38,23 +41,36 @@ function SuccessContent({
 
     return (
       <div className="space-y-4">
-        {data.subject && (
+        {(data.subject !== undefined && data.subject !== null) && (
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <div className="mb-1 flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Subject
-              </span>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label
+                htmlFor="result-subject"
+                className="text-xs font-semibold uppercase tracking-wide text-slate-500"
+              >
+                Subject (Editable)
+              </label>
               <CopyButton text={data.subject} label="Copy Subject" />
             </div>
-            <p className="text-sm font-medium text-slate-900">{data.subject}</p>
+            <input
+              id="result-subject"
+              type="text"
+              value={data.subject}
+              onChange={(e) => onEditResultField("subject", e.target.value)}
+              disabled={isSavingDraft}
+              className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            />
           </div>
         )}
 
         <div className="rounded-lg border border-slate-200 bg-white p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Email Body
-            </span>
+            <label
+              htmlFor="result-body"
+              className="text-xs font-semibold uppercase tracking-wide text-slate-500"
+            >
+              Email Body (Editable)
+            </label>
             <div className="flex flex-wrap items-center gap-2">
               <CopyButton text={data.body} label="Copy Body" />
               {data.subject && (
@@ -65,7 +81,7 @@ function SuccessContent({
                   type="button"
                   onClick={onSaveDraft}
                   disabled={!canSaveDraft || isSavingDraft || Boolean(savedDraft)}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSavingDraft && (
                     <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
@@ -79,9 +95,14 @@ function SuccessContent({
               )}
             </div>
           </div>
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
-            {data.body}
-          </p>
+          <textarea
+            id="result-body"
+            rows={8}
+            value={data.body}
+            onChange={(e) => onEditResultField("body", e.target.value)}
+            disabled={isSavingDraft}
+            className="w-full rounded-md border border-slate-200 bg-slate-50/40 px-3 py-2 text-sm leading-relaxed text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          />
         </div>
 
         {savedDraft && (
@@ -196,6 +217,8 @@ export default function ResultPanel({
   isLoading,
   apiError,
   result,
+  editedResult,
+  onEditResultField,
   isSavingDraft,
   savedDraft,
   saveDraftError,
@@ -244,6 +267,8 @@ export default function ResultPanel({
         <div className="flex flex-1 flex-col justify-between gap-4">
           <SuccessContent
             result={result}
+            editedResult={editedResult}
+            onEditResultField={onEditResultField}
             isSavingDraft={isSavingDraft}
             savedDraft={savedDraft}
             saveDraftError={saveDraftError}

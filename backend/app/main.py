@@ -5,6 +5,7 @@ from typing import AsyncGenerator
 
 from fastapi import APIRouter, FastAPI
 
+from app.api.routes.auth import router as auth_router
 from app.api.routes.drafts import router as drafts_router
 from app.api.routes.email_ai import router as email_ai_router
 from app.api.routes.health import router as health_router
@@ -46,6 +47,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     api_v1_router = APIRouter(prefix=app_settings.api_v1_prefix)
     api_v1_router.include_router(health_router)
+    api_v1_router.include_router(auth_router)
     api_v1_router.include_router(drafts_router)
     api_v1_router.include_router(email_ai_router)
     app.include_router(api_v1_router)

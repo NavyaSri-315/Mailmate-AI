@@ -2,10 +2,13 @@
 
 from functools import lru_cache
 import json
+import secrets
 from typing import Any, List, Optional
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_DEV_FALLBACK_JWT_SECRET = secrets.token_urlsafe(32)
 
 
 class Settings(BaseSettings):
@@ -32,6 +35,21 @@ class Settings(BaseSettings):
     groq_max_retries: int = Field(default=2, ge=0, le=5)
     groq_temperature: float = Field(default=0.3, ge=0.0, le=2.0)
     groq_max_tokens: int = Field(default=1024, ge=64, le=8192)
+
+    # Authentication & JWT
+    jwt_secret_key: Optional[SecretStr] = None
+    jwt_algorithm: str = "HS256"
+    jwt_access_token_expire_minutes: int = Field(default=60, ge=1, le=10_080)
+
+    def get_jwt_secret(self) -> str:
+        """Return configured JWT secret or fail fast in production if missing."""
+        if self.jwt_secret_key:
+            val = self.jwt_secret_key.get_secret_value().strip()
+            if val:
+                return val
+        if self.app_env.lower() == "production":
+            raise RuntimeError("JWT_SECRET_KEY must be configured in production.")
+        return _DEV_FALLBACK_JWT_SECRET
 
     @field_validator("cors_origins", mode="before")
     @classmethod
