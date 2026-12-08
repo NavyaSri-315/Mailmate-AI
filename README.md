@@ -1,6 +1,6 @@
 # Mailmate-AI
 
-**Mailmate-AI** is an intelligent, full-stack multilingual email workspace powered by **Groq Cloud** (`llama-3.3-70b-versatile`). It helps students, professionals, and teams draft, summarize, improve, and organize emails with user-isolated history and draft management.
+**Mailmate-AI** is an intelligent, full-stack multilingual email workspace powered by **Groq Cloud** (`openai/gpt-oss-20b`). It helps students, professionals, and teams draft, summarize, improve, and organize emails with user-isolated history and draft management.
 
 ---
 
@@ -33,7 +33,7 @@ Writing clear, well-structured emails in different tones and languages—or extr
 | --- | --- |
 | **Frontend** | React 19, Vite 6, Tailwind CSS 4, React Router 7, Axios |
 | **Backend** | FastAPI 0.115.6, Pydantic v2, SQLAlchemy 2.0, Uvicorn 0.34.0 |
-| **AI Inference** | Groq Python SDK (`llama-3.3-70b-versatile`, JSON mode) |
+| **AI Inference** | Groq Python SDK (`openai/gpt-oss-20b`, JSON mode) |
 | **Auth & Security** | Argon2id (`argon2-cffi`), JWT (`pyjwt`, HS256), CORS & Request Size Middleware |
 | **Database** | SQLite (local development) / PostgreSQL via `psycopg2-binary` (production) |
 | **Testing & Lint** | Pytest 8.3.4, FastAPI `TestClient`, ESLint 9, `node --test` |
@@ -45,7 +45,7 @@ Writing clear, well-structured emails in different tones and languages—or extr
 ```
 React SPA (Vercel) ──HTTPS + Bearer JWT──▶ FastAPI API (/api/v1/*) (Render)
                                                │
-                                               ├──▶ Groq Cloud API (llama-3.3-70b-versatile)
+                                               ├──▶ Groq Cloud API (openai/gpt-oss-20b)
                                                └──▶ SQLAlchemy ORM ──▶ SQLite / PostgreSQL
 ```
 

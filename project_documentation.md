@@ -2,7 +2,7 @@
 
 ## 1. Project Overview
 
-**Mailmate-AI** is a full-stack, authenticated AI email workspace built with **React 19** on the frontend and **FastAPI** on the backend, powered by **Groq Cloud** (`llama-3.3-70b-versatile`). It enables registered users to generate two distinct email alternatives from a short prompt, personalize emails from built-in templates, summarize long email threads, improve grammar and clarity, enhance rough prompts, dictate prompts via browser voice recognition, and manage saved drafts and operation history with strict per-user data isolation.
+**Mailmate-AI** is a full-stack, authenticated AI email workspace built with **React 19** on the frontend and **FastAPI** on the backend, powered by **Groq Cloud** (`openai/gpt-oss-20b`). It enables registered users to generate two distinct email alternatives from a short prompt, personalize emails from built-in templates, summarize long email threads, improve grammar and clarity, enhance rough prompts, dictate prompts via browser voice recognition, and manage saved drafts and operation history with strict per-user data isolation.
 
 ---
 
@@ -158,7 +158,7 @@ flowchart LR
     Services --> Repos["Repository Layer (User, Draft, History)"]
     Repos --> DB[("SQLite (Dev) / PostgreSQL (Prod)")]
     Services --> AI["AI Layer (Guardrails, Prompts, GroqClient, JSON Parser)"]
-    AI -->|"HTTPS JSON Mode"| Groq["Groq Cloud (llama-3.3-70b-versatile)"]
+    AI -->|"HTTPS JSON Mode"| Groq["Groq Cloud (openai/gpt-oss-20b)"]
 ```
 
 ---
@@ -282,7 +282,7 @@ Defined in `backend/app/db/models/` using SQLAlchemy 2.0 ORM.
 
 ## 13. AI Integration
 
-- **Provider & Model:** Groq Cloud via `GroqClient` (`backend/app/ai/client.py`), configured to `llama-3.3-70b-versatile` (`GROQ_TEMPERATURE=0.3`, `GROQ_MAX_TOKENS=1024`, `GROQ_TIMEOUT_SECONDS=30.0`, `GROQ_MAX_RETRIES=2`).
+- **Provider & Model:** Groq Cloud via `GroqClient` (`backend/app/ai/client.py`), configured to `openai/gpt-oss-20b` (`GROQ_TEMPERATURE=0.3`, `GROQ_MAX_TOKENS=1024`, `GROQ_TIMEOUT_SECONDS=30.0`, `GROQ_MAX_RETRIES=2`).
 - **JSON Mode & Fallback:** Requests use `response_format={"type": "json_object"}`. If Groq returns HTTP 400 in `json_mode`, `GroqClient` retries once without `response_format` and raises `max_tokens` to at least `2048`.
 - **Prompt Engineering (`prompts.py`):**
   - Enforces strict JSON schemas per operation, factual preservation (never inventing dates/names/credentials), salutation rules by tone, and explicit output-language instructions.
@@ -368,7 +368,7 @@ npm run dev
 | `MAX_REQUEST_SIZE_BYTES` | `1048576` | Max request body size (1 MB) |
 | `DATABASE_URL` | `sqlite:///./mailmate.db` | SQLite or PostgreSQL connection URL |
 | `GROQ_API_KEY` | *(required secret)* | Groq Cloud API key |
-| `GROQ_MODEL` | `llama-3.3-70b-versatile` | Groq model ID |
+| `GROQ_MODEL` | `openai/gpt-oss-20b` | Groq model ID |
 | `GROQ_TIMEOUT_SECONDS` | `30.0` | Groq request timeout |
 | `GROQ_MAX_RETRIES` | `2` | Groq SDK transport retries |
 | `GROQ_TEMPERATURE` | `0.3` | Sampling temperature |
@@ -479,4 +479,4 @@ Mailmate-AI/
 
 ## 24. Conclusion
 
-Mailmate-AI delivers a secure, modular, and user-isolated AI email workspace combining Groq Cloud's `llama-3.3-70b-versatile` model with structured JSON validation, distinct mode-specific UX, multilingual support, and production-ready Vercel/Render deployment configurations.
+Mailmate-AI delivers a secure, modular, and user-isolated AI email workspace combining Groq Cloud's `openai/gpt-oss-20b` model with structured JSON validation, distinct mode-specific UX, multilingual support, and production-ready Vercel/Render deployment configurations.
