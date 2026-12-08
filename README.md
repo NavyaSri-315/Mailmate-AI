@@ -154,7 +154,7 @@ node --test src/utils/*.test.js
 ## Deployment Overview
 
 - **Frontend (Vercel):** Configured via [`frontend/vercel.json`](frontend/vercel.json) (`npm run build` -> `dist/`, SPA rewrite to `/index.html`). Set `VITE_API_BASE_URL` to your deployed backend URL.
-- **Backend & Database (Render):** Defined in [`render.yaml`](render.yaml) with a Python web service (`rootDir: backend`, health check `/api/v1/health`) and a managed PostgreSQL database (`mailmate-ai-db`). Note: `render.yaml` currently uses `uvicorn app.main:app --host 0.0.0.0 --port $PORT`; if deploying with Gunicorn + ASGI workers (`gunicorn app.main:app -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT`), add `gunicorn` to `backend/requirements.txt`.
+- **Backend & Database (Render):** Defined in [`render.yaml`](render.yaml) with a Python web service (`rootDir: backend`, `gunicorn app.main:app -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT --workers 2 --timeout 120`, health check `/api/v1/health`) and a managed PostgreSQL database (`mailmate-ai-db`).
 
 ---
 

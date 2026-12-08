@@ -63,7 +63,7 @@ Mailmate-AI solves this by providing a purpose-built, structured email workspace
 - Implemented in `AuthContext.jsx`, `LoginPage.jsx`, `RegisterPage.jsx`, `authApi.js`, and backend `auth.py` / `auth_service.py`.
 - Registration (`POST /api/v1/auth/register`) normalizes email (trimmed lowercase), validates password length (`>= 8`, `<= 128`), hashes with Argon2id, creates a `User` row, and returns a JWT access token + `UserResponse`.
 - Login (`POST /api/v1/auth/login`) verifies credentials and returns a JWT token.
-- Frontend stores the token in `localStorage` (`mailmate_access_token`), validates it on startup via `GET /api/v1/auth/me`, and clears session state on `401` via a `mailmate:unauthorized` window event.
+- Frontend stores the token in `sessionStorage` (`mailmate_access_token`), validates it on startup via `GET /api/v1/auth/me`, and clears session state on `401` via a `mailmate:unauthorized` window event.
 
 ### 6.2 Email Generation with Two Alternatives
 - Implemented in `useEmailWorkspace.js`, `WorkspaceForm.jsx`, `ResultPanel.jsx`, and backend `email_ai_service.py`.
@@ -133,7 +133,8 @@ Mailmate-AI solves this by providing a purpose-built, structured email workspace
 | Package | Version | Purpose |
 | --- | --- | --- |
 | `fastapi` | `0.115.6` | Web framework and OpenAPI docs |
-| `uvicorn[standard]` | `0.34.0` | ASGI server |
+| `uvicorn[standard]` | `0.34.0` | ASGI server / worker |
+| `gunicorn` | `23.0.0` | Production WSGI/ASGI process manager (`uvicorn.workers.UvicornWorker`) |
 | `pydantic` | `2.10.4` | Request/response schema validation |
 | `pydantic-settings` | `2.7.1` | Typed `.env` configuration |
 | `sqlalchemy` | `2.0.36` | ORM and database engine/session management |
@@ -305,7 +306,7 @@ Defined in `backend/app/db/models/` using SQLAlchemy 2.0 ORM.
 ## 15. Frontend–Backend Communication
 
 - `frontend/src/api/client.js` creates an Axios instance with `baseURL` from `VITE_API_BASE_URL` and a `35,000 ms` timeout (exceeding the backend's `30s` Groq timeout).
-- Request interceptor attaches `Authorization: Bearer <token>` from `localStorage`.
+- Request interceptor attaches `Authorization: Bearer <token>` from `sessionStorage`.
 - Response interceptor unwraps `{ error_code, message, details }` into a normalized `Error` object and emits `mailmate:unauthorized` on `401` so `AuthContext` clears the session and redirects to `/login`.
 
 ---
@@ -397,7 +398,7 @@ npm run dev
 - `render.yaml` defines:
   - **PostgreSQL (`mailmate-ai-db`):** Database `mailmate`, user `mailmate`, injected into `DATABASE_URL`.
   - **Web Service (`mailmate-ai-backend`):** `runtime: python`, `rootDir: backend`, `buildCommand: pip install -r requirements.txt`, `healthCheckPath: /api/v1/health`.
-  - **Start Command:** `render.yaml` currently specifies `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. If running with **Gunicorn + ASGI workers** (`gunicorn app.main:app -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT`), add `gunicorn` to `backend/requirements.txt` first.
+  - **Start Command:** `gunicorn app.main:app -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT --workers 2 --timeout 120`
 - Set `GROQ_API_KEY` and `CORS_ORIGINS` (your Vercel URL) in Render; `JWT_SECRET_KEY` is auto-generated via `generateValue: true`.
 
 ---
