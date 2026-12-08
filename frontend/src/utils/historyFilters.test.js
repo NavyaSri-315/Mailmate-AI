@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   DEFAULT_HISTORY_FILTERS,
   filterHistoryEntries,
@@ -215,4 +218,16 @@ test("removeHistoryEntry deletes only target entry while preserving filters", ()
     filtered.map((e) => e.id),
     [2]
   );
+});
+
+test("HistoryPage top-right ID bar searches by History ID instead of Draft ID", () => {
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const historyPageSource = fs.readFileSync(
+    path.resolve(__dirname, "../pages/HistoryPage.jsx"),
+    "utf8"
+  );
+  assert.equal(historyPageSource.includes("Search by History ID..."), true);
+  assert.equal(historyPageSource.includes("Filter by Draft ID..."), false);
+  assert.equal(historyPageSource.includes("applyHistoryFilter"), true);
+  assert.match(historyPageSource, />\s*Search\s*<\/button>/);
 });

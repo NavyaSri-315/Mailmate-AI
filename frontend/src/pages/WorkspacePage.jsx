@@ -6,6 +6,7 @@ import OriginalInputModal from "../components/workspace/OriginalInputModal";
 import ResultPanel from "../components/workspace/ResultPanel";
 import WorkspaceForm from "../components/workspace/WorkspaceForm";
 import { useEmailWorkspace } from "../hooks/useEmailWorkspace";
+import { useVoiceRecognition } from "../hooks/useVoiceRecognition";
 
 export default function WorkspacePage() {
   const [isOriginalModalOpen, setIsOriginalModalOpen] = useState(false);
@@ -37,6 +38,7 @@ export default function WorkspacePage() {
     selectOperation,
     updateField,
     undoEnhancedPrompt,
+    appendPromptTranscript,
     enhanceCurrentPrompt,
     expandInput,
     hydrateTemplateResult,
@@ -48,6 +50,17 @@ export default function WorkspacePage() {
     submit,
     saveGeneratedDraft,
   } = useEmailWorkspace();
+
+  const {
+    voiceLanguage,
+    isRecording,
+    voiceError,
+    setVoiceLanguage,
+    toggleRecording,
+  } = useVoiceRecognition({
+    onTranscript: appendPromptTranscript,
+    disabled: isBusy || operation !== "generate",
+  });
 
   useEffect(() => {
     const templateResult = location.state?.templateResult;
@@ -85,12 +98,12 @@ export default function WorkspacePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-bold tracking-tight text-ink">
           AI Email Workspace
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-ink-muted">
           Generate, summarize, and polish academic, professional, and
-          personal emails with Groq Cloud.
+          personal emails.
         </p>
       </div>
 
@@ -121,6 +134,11 @@ export default function WorkspacePage() {
             canUndo={canUndo}
             isEnhancing={isEnhancing}
             enhanceError={enhanceError}
+            voiceLanguage={voiceLanguage}
+            isRecording={isRecording}
+            voiceError={voiceError}
+            onChangeVoiceLanguage={setVoiceLanguage}
+            onToggleVoice={toggleRecording}
             validationError={validationError}
             onChange={updateField}
             onEnhance={enhanceCurrentPrompt}

@@ -107,6 +107,9 @@ def delete_draft(
     description="Retrieve paginated AI email operation history for the authenticated user.",
 )
 def list_history(
+    history_id: Optional[int] = Query(
+        default=None, ge=1, description="Optional history ID filter."
+    ),
     draft_id: Optional[int] = Query(
         default=None, ge=1, description="Optional draft ID filter."
     ),
@@ -119,7 +122,11 @@ def list_history(
 ) -> HistoryListResponse:
     """List email operation history with pagination."""
     return service.list_history(
-        user_id=current_user.id, draft_id=draft_id, skip=skip, limit=limit
+        user_id=current_user.id,
+        history_id=history_id,
+        draft_id=draft_id,
+        skip=skip,
+        limit=limit,
     )
 
 

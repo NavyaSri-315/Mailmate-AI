@@ -95,17 +95,17 @@ export default function DraftModal({
       onClose={onClose}
       labelledBy="draft-modal-title"
     >
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-line bg-surface p-6 shadow-md">
+        <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
           <div>
             <h2
               id="draft-modal-title"
-              className="text-lg font-semibold text-slate-900"
+              className="text-lg font-semibold text-ink"
             >
               {heading}
             </h2>
             {draft && (
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-ink-muted">
                 Last updated {formatUtcDate(draft.updated_at)}
               </p>
             )}
@@ -114,7 +114,7 @@ export default function DraftModal({
             type="button"
             disabled={isBusy}
             onClick={onClose}
-            className="rounded-md px-2 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+            className="rounded-md px-2 py-1 text-sm text-ink-muted hover:bg-surface-muted hover:text-ink"
           >
             Close
           </button>
@@ -122,37 +122,37 @@ export default function DraftModal({
 
         {mode === "view" ? (
           <div className="mt-5 space-y-4">
-            <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 rounded-lg border border-line bg-surface-muted p-4 text-sm sm:grid-cols-2">
               <div>
-                <span className="text-xs font-medium text-slate-500">Subject</span>
-                <p className="font-medium text-slate-900">
+                <span className="text-xs font-medium text-ink-muted">Subject</span>
+                <p className="font-medium text-ink">
                   {draft?.subject || "—"}
                 </p>
               </div>
               <div>
-                <span className="text-xs font-medium text-slate-500">Recipient</span>
-                <p className="text-slate-800">{draft?.recipient || "—"}</p>
+                <span className="text-xs font-medium text-ink-muted">Recipient</span>
+                <p className="text-ink">{draft?.recipient || "—"}</p>
               </div>
               <div>
-                <span className="text-xs font-medium text-slate-500">Status</span>
-                <p className="capitalize text-slate-800">{draft?.status}</p>
+                <span className="text-xs font-medium text-ink-muted">Status</span>
+                <p className="capitalize text-ink">{draft?.status}</p>
               </div>
               <div>
-                <span className="text-xs font-medium text-slate-500">Tone / Category</span>
-                <p className="text-slate-800">
+                <span className="text-xs font-medium text-ink-muted">Tone / Category</span>
+                <p className="text-ink">
                   {[draft?.tone, draft?.category].filter(Boolean).join(" · ") || "—"}
                 </p>
               </div>
             </div>
 
-            <div className="rounded-lg border border-slate-200 bg-white p-4">
+            <div className="rounded-lg border border-line bg-surface p-4">
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                   Body
                 </span>
                 <CopyButton text={draft?.body || ""} label="Copy Body" />
               </div>
-              <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">
                 {draft?.body}
               </p>
             </div>
@@ -161,14 +161,14 @@ export default function DraftModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-muted"
               >
                 Close
               </button>
               <button
                 type="button"
                 onClick={onSwitchToEdit}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+                className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
               >
                 Edit Draft
               </button>
@@ -178,8 +178,8 @@ export default function DraftModal({
           <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">
-                  Title <span className="text-xs text-slate-400">(optional)</span>
+                <label className="mb-1 block text-sm font-medium text-ink">
+                  Title <span className="text-xs text-ink-muted">(optional)</span>
                 </label>
                 <input
                   type="text"
@@ -188,18 +188,18 @@ export default function DraftModal({
                   onChange={(e) => handleChange("title", e.target.value)}
                   disabled={isBusy}
                   placeholder="e.g., Q4 Follow-up"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">
+                <label className="mb-1 block text-sm font-medium text-ink">
                   Status
                 </label>
                 <select
                   value={form.status}
                   onChange={(e) => handleChange("status", e.target.value)}
                   disabled={isBusy}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm capitalize focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm capitalize text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 >
                   {STATUS_OPTIONS.map((s) => (
                     <option key={s} value={s}>
@@ -211,8 +211,8 @@ export default function DraftModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700">
-                Subject <span className="text-xs text-slate-400">(optional)</span>
+              <label className="mb-1 block text-sm font-medium text-ink">
+                Subject <span className="text-xs text-ink-muted">(optional)</span>
               </label>
               <input
                 type="text"
@@ -221,13 +221,13 @@ export default function DraftModal({
                 onChange={(e) => handleChange("subject", e.target.value)}
                 disabled={isBusy}
                 placeholder="Email subject line"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">
+                <label className="mb-1 block text-sm font-medium text-ink">
                   Recipient
                 </label>
                 <input
@@ -237,11 +237,11 @@ export default function DraftModal({
                   onChange={(e) => handleChange("recipient", e.target.value)}
                   disabled={isBusy}
                   placeholder="name@example.com"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">
+                <label className="mb-1 block text-sm font-medium text-ink">
                   Tone
                 </label>
                 <input
@@ -251,11 +251,11 @@ export default function DraftModal({
                   onChange={(e) => handleChange("tone", e.target.value)}
                   disabled={isBusy}
                   placeholder="professional"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">
+                <label className="mb-1 block text-sm font-medium text-ink">
                   Category
                 </label>
                 <input
@@ -265,14 +265,14 @@ export default function DraftModal({
                   onChange={(e) => handleChange("category", e.target.value)}
                   disabled={isBusy}
                   placeholder="work, academic..."
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700">
-                Email Body <span className="text-rose-500">*</span>
+              <label className="mb-1 block text-sm font-medium text-ink">
+                Email Body <span className="text-danger">*</span>
               </label>
               <textarea
                 rows={7}
@@ -280,14 +280,14 @@ export default function DraftModal({
                 onChange={(e) => handleChange("body", e.target.value)}
                 disabled={isBusy}
                 placeholder="Write your email content here..."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
             </div>
 
             {validationError && (
               <div
                 role="alert"
-                className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+                className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning"
               >
                 {validationError}
               </div>
@@ -298,14 +298,14 @@ export default function DraftModal({
                 type="button"
                 disabled={isBusy}
                 onClick={onClose}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-muted"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isBusy}
-                className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
               >
                 {isBusy && (
                   <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />

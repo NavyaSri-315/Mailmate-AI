@@ -1,192 +1,173 @@
-# ✉️ MailMate AI
+# Mailmate-AI
 
-**Your AI-powered assistant for smarter email communication.**
+**Mailmate-AI** is an intelligent, full-stack multilingual email workspace powered by **Groq Cloud** (`llama-3.3-70b-versatile`). It helps students, professionals, and teams draft, summarize, improve, and organize emails with user-isolated history and draft management.
 
-MailMate AI is a Generative AI-powered platform that helps users compose, rewrite, summarize, and improve professional emails based on their instructions, communication objectives, context, and preferred tone.
+---
 
-Whether you're writing an academic request, a professional email, or a personal message, MailMate AI helps make communication clearer, more effective, and effortless.
+## Problem & Solution
 
-## 🎯 Problem Statement
+Writing clear, well-structured emails in different tones and languages—or extracting action items from long threads—takes time and effort. Mailmate-AI provides a focused, accessible web workspace where authenticated users can:
 
-Writing effective emails can be time-consuming. Users often struggle with choosing the right words, maintaining an appropriate tone, structuring messages, and correcting grammatical mistakes.
+- **Generate** two genuinely distinct email alternatives from a short prompt, choose one, edit it inline, or refine it with follow-up instructions.
+- **Summarize** long emails or threads into an overview, bulleted key points, and action items.
+- **Improve** existing drafts for grammar, clarity, and flow with a summary of changes made.
+- **Enhance prompts**, dictate via **voice input**, start from **built-in templates**, and manage **drafts** and **operation history** securely per account.
 
-MailMate AI addresses these challenges by providing an AI-powered workspace that simplifies email composition and enhancement.
+---
 
-## ✨ Key Features
+## Key Features
 
-- **AI Email Generation:** Generate context-aware emails from user instructions.
-- **Email Rewriting:** Rewrite existing emails to improve their wording and structure.
-- **Email Summarization:** Convert lengthy emails into concise summaries.
-- **Grammar & Clarity Improvement:** Enhance grammar, readability, and communication effectiveness.
-- **Tone Customization:** Adapt emails to different communication styles.
-- **Multiple Communication Contexts:** Support academic, professional, and personal communication.
-- **Copy & Edit:** Review, modify, and copy generated email content.
+- **Distinct Workspace Modes:** Mode-specific visual identities for **Generate** (`#5A3B9C`), **Summarize** (`#3476B9`), and **Improve** (`#003B5C`) on an Accessible Neutral foundation.
+- **Two-Alternative Generation & Refinement:** Generates two distinct options, supports inline subject/body editing with live word/character counts, and offers contextual regeneration.
+- **Prompt Enhancement & Undo:** Expands rough prompts in-place while preserving a one-click Undo snapshot.
+- **Voice Input (Web Speech API):** Browser-based speech-to-text dictation in the Generate workspace across 6 languages.
+- **Multilingual Output:** Supports **English**, **Hindi**, **Telugu**, **Spanish**, **French**, and **German**.
+- **Email Templates:** Built-in templates (Leave Request, Internship Application, Job Application, Meeting Request, and more) with single-output personalization.
+- **Drafts & Operation History:** Full CRUD for drafts and searchable/filterable history with per-user data isolation.
 
-## 🛠️ Technology Stack
+---
 
-| Component | Technologies |
-|---|---|
-| Frontend | React.js, JavaScript, HTML5, CSS |
-| Styling | Tailwind CSS |
-| Build Tool | Vite |
-| Backend | Python, FastAPI |
-| Generative AI | Groq Cloud API, LLM |
-| Database | SQLite3 |
-| Development Environment | Google Antigravity |
-| Version Control | Git, GitHub |
-| Frontend Deployment | Vercel |
+## Tech Stack
 
-*FAISS, ChromaDB, and Hugging Face embeddings are optional and will only be introduced if Retrieval-Augmented Generation (RAG) is implemented.*
+| Layer | Technologies |
+| --- | --- |
+| **Frontend** | React 19, Vite 6, Tailwind CSS 4, React Router 7, Axios |
+| **Backend** | FastAPI 0.115.6, Pydantic v2, SQLAlchemy 2.0, Uvicorn 0.34.0 |
+| **AI Inference** | Groq Python SDK (`llama-3.3-70b-versatile`, JSON mode) |
+| **Auth & Security** | Argon2id (`argon2-cffi`), JWT (`pyjwt`, HS256), CORS & Request Size Middleware |
+| **Database** | SQLite (local development) / PostgreSQL via `psycopg2-binary` (production) |
+| **Testing & Lint** | Pytest 8.3.4, FastAPI `TestClient`, ESLint 9, `node --test` |
 
-## 🏗️ Project Architecture
+---
 
-```text
-User
-  |
-  v
-React + Tailwind CSS
-  |
-  v
-Python + FastAPI
-  |
-  v
-Prompt Engineering
-  |
-  v
-Groq Cloud API (LLM)
-  |
-  v
-Generated / Enhanced Email
-  |
-  v
-React Output Interface
+## High-Level Architecture
+
+```
+React SPA (Vercel) ──HTTPS + Bearer JWT──▶ FastAPI API (/api/v1/*) (Render)
+                                               │
+                                               ├──▶ Groq Cloud API (llama-3.3-70b-versatile)
+                                               └──▶ SQLAlchemy ORM ──▶ SQLite / PostgreSQL
 ```
 
-SQLite3 can be used to store draft history and other application data.
+---
 
-## 📁 Project Structure
-
-```text
-MailMate-AI/
-│
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   ├── package.json
-│   └── vite.config.js
-│
-├── backend/
-│   ├── main.py
-│   ├── ai_service.py
-│   ├── database.py
-│   ├── requirements.txt
-│   └── .env.example
-│
-├── docs/
-│   └── API_CONTRACT.md
-│
-├── .gitignore
-└── README.md
-```
-
-*The structure may evolve as development progresses.*
-
-## ⚙️ Getting Started
+## Local Setup
 
 ### Prerequisites
+- **Node.js** 18+ and **npm**
+- **Python** 3.12+
+- A **Groq Cloud API key**
 
-- Node.js and npm
-- Python 3.10+
-- Git
-- Groq API key
-
-### 1. Clone the repository
-
+### 1. Backend Setup
 ```bash
-git clone https://github.com/YOUR-USERNAME/MailMate-AI.git
-cd MailMate-AI
+cd backend
+python -m venv .venv
+# Windows PowerShell:
+.\.venv\Scripts\Activate.ps1
+# macOS/Linux:
+# source .venv/bin/activate
+
+pip install -r requirements.txt
+cp .env.example .env
+# Edit backend/.env and set GROQ_API_KEY and JWT_SECRET_KEY
+
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-### 2. Set up the frontend
-
+### 2. Frontend Setup
 ```bash
 cd frontend
 npm install
+cp .env.example .env
+# Ensure VITE_API_BASE_URL=http://127.0.0.1:8000
+
 npm run dev
 ```
 
-### 3. Set up the backend
+Open `http://localhost:5173` in your browser. Interactive API docs are available at `http://127.0.0.1:8000/docs`.
 
-Open another terminal:
+---
+
+## Environment Variables
+
+Template files are provided at [`backend/.env.example`](backend/.env.example) and [`frontend/.env.example`](frontend/.env.example).
+
+- **Backend (`backend/.env`):** `APP_ENV`, `DATABASE_URL`, `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_TIMEOUT_SECONDS`, `GROQ_MAX_RETRIES`, `GROQ_TEMPERATURE`, `GROQ_MAX_TOKENS`, `JWT_SECRET_KEY`, `JWT_ALGORITHM`, `JWT_ACCESS_TOKEN_EXPIRE_MINUTES`, `CORS_ORIGINS`, `MAX_REQUEST_SIZE_BYTES`.
+- **Frontend (`frontend/.env`):** `VITE_API_BASE_URL` (no API keys or secrets are ever placed in frontend env files).
+
+---
+
+## Project Structure
+
+```text
+Mailmate-AI/
+├── backend/
+│   ├── app/
+│   │   ├── ai/             # Groq client, prompt builders, guardrails, JSON parser, languages
+│   │   ├── api/            # FastAPI dependencies and /api/v1 routes
+│   │   ├── core/           # Settings, Argon2/JWT auth, exceptions, logging, security middleware
+│   │   ├── db/             # SQLAlchemy engine, session, legacy SQLite migration, ORM models
+│   │   ├── repositories/   # User-scoped data access (users, drafts, history)
+│   │   ├── schemas/        # Pydantic v2 request/response models
+│   │   └── services/       # Auth, Drafts/History, and AI orchestration services
+│   ├── tests/              # Pytest unit and API integration tests
+│   ├── .env.example
+│   ├── pytest.ini
+│   └── requirements.txt
+├── frontend/
+│   ├── src/
+│   │   ├── api/            # Axios client + auth and email/draft/history API wrappers
+│   │   ├── components/     # Auth, common, drafts, history, and workspace UI components
+│   │   ├── context/        # AuthContext (JWT session lifecycle)
+│   │   ├── data/           # Built-in email templates
+│   │   ├── hooks/          # useEmailWorkspace, useDrafts, useHistory, useVoiceRecognition
+│   │   ├── layouts/        # AppLayout (sticky header & navigation)
+│   │   ├── pages/          # Workspace, Templates, Drafts, History, Login, Register, NotFound
+│   │   ├── routes/         # ProtectedRoute & PublicOnlyRoute
+│   │   └── utils/          # Theme tokens, filters, stats, voice/template helpers + *.test.js
+│   ├── .env.example
+│   ├── package.json
+│   └── vercel.json
+├── render.yaml
+├── project_documentation.md
+└── README.md
+```
+
+---
+
+## Testing
 
 ```bash
+# Backend unit + API integration tests (106 tests)
 cd backend
-python -m venv venv
+pytest -q
+
+# Frontend linting, production build, and utility tests (33 tests)
+cd frontend
+npm run lint
+npm run build
+node --test src/utils/*.test.js
 ```
 
-Activate the environment:
+---
 
-**Windows:**
-```bash
-venv\Scripts\activate
-```
+## Deployment Overview
 
-**Linux / macOS:**
-```bash
-source venv/bin/activate
-```
+- **Frontend (Vercel):** Configured via [`frontend/vercel.json`](frontend/vercel.json) (`npm run build` -> `dist/`, SPA rewrite to `/index.html`). Set `VITE_API_BASE_URL` to your deployed backend URL.
+- **Backend & Database (Render):** Defined in [`render.yaml`](render.yaml) with a Python web service (`rootDir: backend`, health check `/api/v1/health`) and a managed PostgreSQL database (`mailmate-ai-db`). Note: `render.yaml` currently uses `uvicorn app.main:app --host 0.0.0.0 --port $PORT`; if deploying with Gunicorn + ASGI workers (`gunicorn app.main:app -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT`), add `gunicorn` to `backend/requirements.txt`.
 
-Install dependencies:
+---
 
-```bash
-pip install -r requirements.txt
-```
+## Security & Privacy
 
-Create a `.env` file using `.env.example` and add your Groq API key:
+- **Password Hashing:** Argon2id (`argon2-cffi`) with automatic verification.
+- **Stateless Auth:** HS256 JWT bearer tokens; `JWT_SECRET_KEY` is required in production (`APP_ENV=production`).
+- **Strict Data Isolation:** All drafts, history records, and AI operations are scoped to `current_user.id` at both service and repository layers.
+- **Prompt & Request Guardrails:** Input sanitization, prompt-injection detection, untrusted content XML wrapping, configurable request size limit (`1 MB` default), and strict CORS origin allowlisting.
+- **Zero Frontend Secrets:** Groq API keys and JWT secrets live exclusively on the backend.
 
-```env
-GROQ_API_KEY=your_groq_api_key
-```
+---
 
-Start the backend:
+## Full Technical Documentation
 
-```bash
-uvicorn main:app --reload
-```
-
-Backend API documentation will be available at:
-
-`http://127.0.0.1:8000/docs`
-
-## 🔌 API Endpoints
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/generate` | Generate an email |
-| POST | `/api/rewrite` | Rewrite an existing email |
-| POST | `/api/summarize` | Summarize an email |
-| POST | `/api/improve` | Improve grammar, clarity, and tone |
-
-
-
-## 🔐 Security
-
-- API keys are stored in backend environment variables.
-- Secret credentials must never be committed to GitHub.
-- `.env` files are excluded through `.gitignore`.
-
-## 🚀 Future Enhancements
-
-- Gmail and Outlook integration.
-- Reply suggestions based on email conversations.
-- AI-powered action-item and deadline extraction.
-- Multilingual email generation.
-- Retrieval-Augmented Generation (RAG), if needed.
-
-
-*MailMate AI — Write better. Communicate smarter.*
-=======succeed, full Draft CRUD (`POST`/`GET`/`PATCH`/`DELETE`) persists to SQLite, `/api/v1/history` returns consistent paginated responses, and `/api/v1/generate` without `GROQ_API_KEY` returns a safe `502` (`EXTERNAL_SERVICE_ERROR`) without creating misleading history records.
-- **Limitations:**
-  - Live Groq Cloud inference requires creating `backend/.env` with a valid `GROQ_API_KEY` (not stored in the repository).
-  - Automated Chrome DevTools UI clicking requires Chrome remote debugging to be enabled locally; UI behavior was verified via Vite production build, ESLint, and live HTTP integration probes.
-
+For complete architecture diagrams, API specifications, database schemas, AI prompt/parsing internals, and deployment guides, see **[`project_documentation.md`](project_documentation.md)**.

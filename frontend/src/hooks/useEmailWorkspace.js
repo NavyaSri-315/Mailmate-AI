@@ -14,6 +14,7 @@ import {
   validateGeneratePrompt,
 } from "../utils/promptEnhancement";
 import { formatSummaryAsDraft } from "../utils/summaryDraft";
+import { appendTranscribedText } from "../utils/voiceInput";
 import {
   applyAlternativeSelection,
   getOriginalInputForSubmission,
@@ -111,6 +112,7 @@ export function useEmailWorkspace() {
   const updateField = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
     if (validationError) setValidationError("");
+    if (apiError) setApiError(null);
     if (field === "prompt") {
       if (enhanceError) setEnhanceError("");
       if (isEnhanced && isPromptCompletelyReplaced(enhancedBaseline, value)) {
@@ -124,6 +126,15 @@ export function useEmailWorkspace() {
     setForm((prev) => ({ ...prev, prompt: undoSnapshot }));
     clearEnhancementStates();
     if (validationError) setValidationError("");
+  };
+
+  const appendPromptTranscript = (transcript) => {
+    setForm((prev) => ({
+      ...prev,
+      prompt: appendTranscribedText(prev.prompt, transcript),
+    }));
+    if (validationError) setValidationError("");
+    if (enhanceError) setEnhanceError("");
   };
 
   const updateResultField = (field, value) => {
@@ -145,6 +156,7 @@ export function useEmailWorkspace() {
 
   const expandInput = () => {
     setIsInputCollapsed(false);
+    if (apiError) setApiError(null);
   };
 
   const hydrateTemplateResult = (templateResult) => {
@@ -435,6 +447,7 @@ export function useEmailWorkspace() {
     selectOperation,
     updateField,
     undoEnhancedPrompt,
+    appendPromptTranscript,
     enhanceCurrentPrompt,
     expandInput,
     hydrateTemplateResult,

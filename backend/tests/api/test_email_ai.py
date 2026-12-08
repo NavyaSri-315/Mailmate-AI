@@ -289,3 +289,121 @@ def test_generate_select_regenerate_and_save_draft_api_flow(
         )
         assert saved.status_code == 201
         assert saved.json()["subject"] == "Subj B Refined"
+
+
+def test_generate_across_multiple_accounts_and_concurrent_requests(
+    test_settings: Settings, tmp_path
+) -> None:
+    """First and second registered accounts generate independently, handle long/empty prompts, and isolate history."""
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+
+    from app.db.base import Base
+    from app.db.session import create_db_engine, create_session_factory
+
+    db_file = tmp_path / "concurrent_test.db"
+    engine = create_db_engine(f"sqlite:///{db_file}")
+    Base.metadata.create_all(bind=engine)
+    session_factory = create_session_factory(engine)
+
+    def _override_get_db():
+        db = session_factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    mock_groq = MagicMock()
+    lock = threading.Lock()
+    call_counter = {"n": 0}
+
+    def _dynamic_completion(**_kwargs):
+        with lock:
+            call_counter["n"] += 1
+            n = call_counter["n"]
+        return AICompletionResult(
+            content=(
+                '{"alternatives": ['
+                f'{{"subject": "Option A-{n}", "body": "Body A-{n}"}}, '
+                f'{{"subject": "Option B-{n}", "body": "Body B-{n}"}}'
+                "]}"
+            ),
+            model="openai/gpt-oss-20b",
+            prompt_tokens=15,
+            completion_tokens=25,
+        )
+
+    mock_groq.chat_completion.side_effect = _dynamic_completion
+
+    app = create_app(settings=test_settings)
+    app.dependency_overrides[get_db] = _override_get_db
+    app.dependency_overrides[get_groq_client] = lambda: mock_groq
+
+    try:
+        with TestClient(app) as client:
+            u1 = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": "user1@example.com",
+                    "password": "Password123!",
+                    "full_name": "User One",
+                },
+            )
+            assert u1.status_code == 201
+            h1 = {"Authorization": f"Bearer {u1.json()['access_token']}"}
+
+            u2 = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": "user2@example.com",
+                    "password": "Password123!",
+                    "full_name": "User Two",
+                },
+            )
+            assert u2.status_code == 201
+            h2 = {"Authorization": f"Bearer {u2.json()['access_token']}"}
+
+            # Empty prompt rejected cleanly with 422
+            assert (
+                client.post(
+                    "/api/v1/generate", headers=h2, json={"prompt": ""}
+                ).status_code
+                == 422
+            )
+
+            # Long prompt (within test_settings 1024B request limit) succeeds for account 2
+            long_prompt = "Please draft a detailed quarterly update. " * 25
+            long_resp = client.post(
+                "/api/v1/generate",
+                headers=h2,
+                json={"prompt": long_prompt[:850], "tone": "professional"},
+            )
+            assert long_resp.status_code == 200
+            assert len(long_resp.json()["alternatives"]) == 2
+
+            # Concurrent requests from both accounts
+            def _run_generate(headers, prompt_text):
+                return client.post(
+                    "/api/v1/generate",
+                    headers=headers,
+                    json={"prompt": prompt_text, "tone": "polite"},
+                )
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                f1 = pool.submit(_run_generate, h1, "User 1 follow up on invoice")
+                f2 = pool.submit(_run_generate, h2, "User 2 request project timeline")
+                r1 = f1.result()
+                r2 = f2.result()
+
+            assert r1.status_code == 200
+            assert r2.status_code == 200
+            assert len(r1.json()["alternatives"]) == 2
+            assert len(r2.json()["alternatives"]) == 2
+
+            hist1 = client.get("/api/v1/history", headers=h1).json()
+            hist2 = client.get("/api/v1/history", headers=h2).json()
+            assert hist1["count"] == 1
+            assert hist2["count"] == 2
+    finally:
+        engine.dispose()
+

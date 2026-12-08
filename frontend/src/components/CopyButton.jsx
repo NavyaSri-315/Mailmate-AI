@@ -19,7 +19,7 @@ export default function CopyButton({ text, label = "Copy" }) {
       type="button"
       onClick={handleCopy}
       disabled={!text}
-      className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+      className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
     >
       {copied ? "Copied!" : label}
     </button>

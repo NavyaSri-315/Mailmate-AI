@@ -7,10 +7,10 @@ export default function ProtectedRoute() {
 
   if (isInitializing) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+      <div className="flex min-h-screen items-center justify-center bg-canvas">
         <div className="flex flex-col items-center gap-3">
-          <span className="h-7 w-7 animate-spin rounded-full border-3 border-indigo-200 border-t-indigo-600" />
-          <p className="text-sm text-slate-600">Restoring session...</p>
+          <span className="h-7 w-7 animate-spin rounded-full border-3 border-accent-soft border-t-accent" />
+          <p className="text-sm text-ink-muted">Restoring session...</p>
         </div>
       </div>
     );

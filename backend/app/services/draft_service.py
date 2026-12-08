@@ -88,16 +88,21 @@ class DraftService:
         self,
         *,
         user_id: int,
+        history_id: Optional[int] = None,
         draft_id: Optional[int] = None,
         skip: int = 0,
         limit: int = 20,
     ) -> HistoryListResponse:
         """Return paginated email operation history owned by user_id."""
         entries = self.history_repo.list_all_for_user(
-            user_id=user_id, draft_id=draft_id, skip=skip, limit=limit
+            user_id=user_id,
+            history_id=history_id,
+            draft_id=draft_id,
+            skip=skip,
+            limit=limit,
         )
         total_count = self.history_repo.count_all_for_user(
-            user_id=user_id, draft_id=draft_id
+            user_id=user_id, history_id=history_id, draft_id=draft_id
         )
         return HistoryListResponse(
             items=[HistoryResponse.model_validate(e) for e in entries],

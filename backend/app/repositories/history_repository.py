@@ -59,12 +59,15 @@ class HistoryRepository:
         self,
         *,
         user_id: int,
+        history_id: Optional[int] = None,
         draft_id: Optional[int] = None,
         skip: int = 0,
         limit: int = 50,
     ) -> List[EmailHistory]:
         """Return paginated EmailHistory entries owned by user_id."""
         stmt = select(EmailHistory).where(EmailHistory.user_id == user_id)
+        if history_id is not None:
+            stmt = stmt.where(EmailHistory.id == history_id)
         if draft_id is not None:
             stmt = stmt.where(EmailHistory.draft_id == draft_id)
         stmt = (
@@ -75,7 +78,11 @@ class HistoryRepository:
         return list(self.db.scalars(stmt).all())
 
     def count_all_for_user(
-        self, *, user_id: int, draft_id: Optional[int] = None
+        self,
+        *,
+        user_id: int,
+        history_id: Optional[int] = None,
+        draft_id: Optional[int] = None,
     ) -> int:
         """Return total number of matching EmailHistory records owned by user_id."""
         stmt = (
@@ -83,6 +90,8 @@ class HistoryRepository:
             .select_from(EmailHistory)
             .where(EmailHistory.user_id == user_id)
         )
+        if history_id is not None:
+            stmt = stmt.where(EmailHistory.id == history_id)
         if draft_id is not None:
             stmt = stmt.where(EmailHistory.draft_id == draft_id)
         return int(self.db.scalar(stmt) or 0)

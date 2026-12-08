@@ -14,7 +14,7 @@ const API_BATCH_LIMIT = 100;
 export function useHistory({ pageSize = 10 } = {}) {
   const [allItems, setAllItems] = useState([]);
   const [skip, setSkip] = useState(0);
-  const [draftIdFilter, setDraftIdFilter] = useState(undefined);
+  const [historyIdFilter, setHistoryIdFilter] = useState(undefined);
   const [filters, setFilters] = useState(DEFAULT_HISTORY_FILTERS);
   const [isLoading, setIsLoading] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -22,7 +22,7 @@ export function useHistory({ pageSize = 10 } = {}) {
   const [feedback, setFeedback] = useState("");
 
   const fetchHistory = useCallback(
-    async (targetDraftId = draftIdFilter) => {
+    async (targetHistoryId = historyIdFilter) => {
       setIsLoading(true);
       setError("");
       try {
@@ -32,7 +32,7 @@ export function useHistory({ pageSize = 10 } = {}) {
 
         do {
           const res = await apiListHistory({
-            draftId: targetDraftId,
+            historyId: targetHistoryId,
             skip: currentSkip,
             limit: API_BATCH_LIMIT,
           });
@@ -51,12 +51,12 @@ export function useHistory({ pageSize = 10 } = {}) {
         setIsLoading(false);
       }
     },
-    [draftIdFilter]
+    [historyIdFilter]
   );
 
   useEffect(() => {
-    fetchHistory(draftIdFilter);
-  }, [fetchHistory, draftIdFilter]);
+    fetchHistory(historyIdFilter);
+  }, [fetchHistory, historyIdFilter]);
 
   const filteredItems = useMemo(
     () => filterHistoryEntries(allItems, filters),
@@ -80,19 +80,19 @@ export function useHistory({ pageSize = 10 } = {}) {
     setSkip(0);
   };
 
-  const applyDraftFilter = (nextDraftId) => {
-    setDraftIdFilter(nextDraftId);
+  const applyHistoryFilter = (nextHistoryId) => {
+    setHistoryIdFilter(nextHistoryId);
     setSkip(0);
   };
 
-  const clearDraftFilter = () => {
-    setDraftIdFilter(undefined);
+  const clearHistoryFilter = () => {
+    setHistoryIdFilter(undefined);
     setSkip(0);
   };
 
   const resetAllFilters = () => {
     setFilters(DEFAULT_HISTORY_FILTERS);
-    setDraftIdFilter(undefined);
+    setHistoryIdFilter(undefined);
     setSkip(0);
   };
 
@@ -121,7 +121,7 @@ export function useHistory({ pageSize = 10 } = {}) {
     filters.searchQuery.trim() ||
       filters.operation !== "all" ||
       filters.dateRange !== "all" ||
-      draftIdFilter !== undefined
+      historyIdFilter !== undefined
   );
 
   return {
@@ -130,7 +130,7 @@ export function useHistory({ pageSize = 10 } = {}) {
     rawCount: allItems.length,
     skip,
     limit: pageSize,
-    draftIdFilter,
+    historyIdFilter,
     filters,
     hasActiveFilters,
     isLoading,
@@ -141,8 +141,8 @@ export function useHistory({ pageSize = 10 } = {}) {
     setFeedback,
     setSkip,
     updateFilter,
-    applyDraftFilter,
-    clearDraftFilter,
+    applyHistoryFilter,
+    clearHistoryFilter,
     resetAllFilters,
     deleteHistory,
   };

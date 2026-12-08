@@ -118,13 +118,13 @@ export async function deleteDraft(draftId) {
 }
 
 /**
- * Retrieve paginated AI operation history, optionally filtered by draftId.
- * @param {{draftId?: number, skip?: number, limit?: number}} [params]
+ * Retrieve paginated AI operation history, optionally filtered by historyId.
+ * @param {{historyId?: number, skip?: number, limit?: number}} [params]
  */
-export async function listHistory({ draftId, skip = 0, limit = 20 } = {}) {
+export async function listHistory({ historyId, skip = 0, limit = 20 } = {}) {
   const params = { skip, limit };
-  if (draftId !== undefined && draftId !== null) {
-    params.draft_id = draftId;
+  if (historyId !== undefined && historyId !== null) {
+    params.history_id = historyId;
   }
   const { data } = await apiClient.get("/history", { params });
   return data;

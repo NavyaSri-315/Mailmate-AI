@@ -197,6 +197,16 @@ def test_history_endpoint_and_internal_creation_only(
     assert filtered_data["count"] == 2
     assert filtered_data["items"][0]["draft_id"] == d1["id"]
 
+    target_history_id = all_data["items"][0]["id"]
+    history_id_resp = client.get(
+        f"/api/v1/history?history_id={target_history_id}", headers=auth_headers
+    )
+    assert history_id_resp.status_code == 200
+    history_id_data = history_id_resp.json()
+    assert history_id_data["count"] == 1
+    assert len(history_id_data["items"]) == 1
+    assert history_id_data["items"][0]["id"] == target_history_id
+
     assert (
         client.delete(f"/api/v1/drafts/{d1['id']}", headers=auth_headers).status_code
         == 204

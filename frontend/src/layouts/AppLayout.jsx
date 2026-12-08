@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { checkHealth } from "../api/emailApi";
+import BrandLogo from "../components/common/BrandLogo";
 import { useAuth } from "../context/AuthContext";
 
 const NAV_ITEMS = [
@@ -15,7 +16,7 @@ export default function AppLayout() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    checkHealth().catch(() => {});
+    checkHealth().catch(() => { });
   }, []);
 
   const handleLogout = () => {
@@ -24,34 +25,34 @@ export default function AppLayout() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+    <div className="min-h-screen flex flex-col bg-canvas text-ink">
+      <header className="sticky top-0 z-40 border-b border-nav-line bg-nav text-nav-ink">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">
-              M
-            </div>
-            <div>
-              <span className="text-base font-semibold tracking-tight text-slate-900">
+            <BrandLogo variant="header" />
+            <div className="leading-tight">
+              <span className="block font-brand text-lg font-bold uppercase tracking-wide text-nav-ink sm:text-xl">
                 Mailmate-AI
               </span>
-              <span className="ml-2 hidden text-xs text-slate-500 sm:inline">
+              <span className="hidden text-[11px] text-nav-muted sm:block">
                 Intelligent Email Assistant
               </span>
             </div>
           </div>
 
-          <nav className="flex items-center gap-1 sm:gap-2">
+          <nav
+            aria-label="Main navigation"
+            className="order-3 flex w-full items-center gap-1 overflow-x-auto pt-1 md:order-2 md:w-auto md:pt-0"
+          >
             {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                    isActive
-                      ? "bg-indigo-50 text-indigo-700"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  `shrink-0 rounded-md px-3 py-1.5 text-sm font-medium transition-all duration-150 ${isActive
+                    ? "bg-surface text-nav shadow-xs"
+                    : "text-nav-muted hover:bg-nav-hover hover:text-nav-ink"
                   }`
                 }
               >
@@ -61,14 +62,25 @@ export default function AppLayout() {
           </nav>
 
           {user && (
-            <div className="flex items-center gap-2">
-              <span className="hidden text-xs font-medium text-slate-700 md:inline">
-                {user.full_name || user.email}
-              </span>
+            <div className="order-2 flex items-center gap-2.5 md:order-3">
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/15 text-xs font-semibold text-nav-ink"
+                >
+                  {(user.full_name || user.email || "U")
+                    .trim()
+                    .charAt(0)
+                    .toUpperCase()}
+                </span>
+                <span className="hidden max-w-[140px] truncate text-xs font-medium text-nav-ink lg:inline">
+                  {user.full_name || user.email}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-md border border-white/30 bg-transparent px-2.5 py-1 text-xs font-medium text-nav-ink transition-all duration-150 hover:bg-nav-hover active:scale-[0.98]"
               >
                 Logout
               </button>
@@ -77,7 +89,7 @@ export default function AppLayout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-6">
         <Outlet />
       </main>
     </div>

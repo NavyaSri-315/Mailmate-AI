@@ -181,3 +181,124 @@ def test_failed_or_malformed_ai_does_not_create_history(
             user_id=test_user.id, payload=ImproveEmailRequest(email_text="Hello")
         )
     assert history_repo.list_all_for_user(user_id=test_user.id) == []
+
+
+def test_generate_email_retries_and_normalizes_alternatives(
+    db_session: Session, test_user: User
+) -> None:
+    """generate_email retries once on invalid alternatives and accepts valid 2-item response."""
+    mock_groq = MagicMock()
+    mock_groq.chat_completion.side_effect = [
+        AICompletionResult(
+            content='{"alternatives": [{"subject": "Only One", "body": "Single option"}]}',
+            model="openai/gpt-oss-20b",
+            prompt_tokens=10,
+            completion_tokens=15,
+        ),
+        AICompletionResult(
+            content='{"options": [{"subject": "Opt 1", "body": "Body 1"}, {"subject": "Opt 2", "body": "Body 2"}]}',
+            model="openai/gpt-oss-20b",
+            prompt_tokens=12,
+            completion_tokens=20,
+        ),
+    ]
+    service = EmailAIService(
+        groq_client=mock_groq,
+        history_repo=HistoryRepository(db_session),
+        draft_repo=DraftRepository(db_session),
+    )
+
+    res = service.generate_email(
+        user_id=test_user.id,
+        payload=GenerateEmailRequest(prompt="Schedule a team sync"),
+    )
+    assert mock_groq.chat_completion.call_count == 2
+    assert len(res.alternatives) == 2
+    assert res.alternatives[0].subject == "Opt 1"
+    assert res.alternatives[1].subject == "Opt 2"
+
+
+def test_generate_email_parses_fenced_prose_and_pair_keys(
+    db_session: Session, test_user: User
+) -> None:
+    """generate_email extracts fenced JSON wrapped in prose and pair-keyed objects."""
+    prose_service, _ = _make_service(
+        db_session,
+        'Here are two email alternatives:\n```json\n{"alternatives": [{"subject": "S1", "body": "B1"}, {"subject": "S2", "body": "B2"}]}\n```\nHope this helps!',
+    )
+    res1 = prose_service.generate_email(
+        user_id=test_user.id,
+        payload=GenerateEmailRequest(prompt="Send a reminder"),
+    )
+    assert [a.subject for a in res1.alternatives] == ["S1", "S2"]
+
+    pair_service, _ = _make_service(
+        db_session,
+        '{"email_1": {"subject": "Pair 1", "body": "Body 1"}, "email_2": {"subject": "Pair 2", "body": "Body 2"}}',
+    )
+    res2 = pair_service.generate_email(
+        user_id=test_user.id,
+        payload=GenerateEmailRequest(prompt="Send a follow-up"),
+    )
+    assert [a.subject for a in res2.alternatives] == ["Pair 1", "Pair 2"]
+
+
+def test_generate_email_retries_malformed_json_and_rejects_duplicates(
+    db_session: Session, test_user: User
+) -> None:
+    """generate_email retries once on malformed JSON, rejects duplicate options, and does not retry rate limits."""
+    mock_groq = MagicMock()
+    mock_groq.chat_completion.side_effect = [
+        AICompletionResult(
+            content="Not JSON at all",
+            model="openai/gpt-oss-20b",
+            prompt_tokens=10,
+            completion_tokens=10,
+        ),
+        AICompletionResult(
+            content='{"alternatives": [{"subject": "Recovered 1", "body": "Body A"}, {"subject": "Recovered 2", "body": "Body B"}]}',
+            model="openai/gpt-oss-20b",
+            prompt_tokens=10,
+            completion_tokens=15,
+        ),
+    ]
+    service = EmailAIService(
+        groq_client=mock_groq,
+        history_repo=HistoryRepository(db_session),
+        draft_repo=DraftRepository(db_session),
+    )
+    res = service.generate_email(
+        user_id=test_user.id,
+        payload=GenerateEmailRequest(prompt="Request meeting"),
+    )
+    assert mock_groq.chat_completion.call_count == 2
+    assert res.alternatives[0].subject == "Recovered 1"
+
+    dup_service, dup_groq = _make_service(
+        db_session,
+        '{"alternatives": [{"subject": "Same", "body": "Identical"}, {"subject": "Same", "body": "Identical"}]}',
+    )
+    with pytest.raises(ExternalServiceError):
+        dup_service.generate_email(
+            user_id=test_user.id,
+            payload=GenerateEmailRequest(prompt="Duplicate check"),
+        )
+    assert dup_groq.chat_completion.call_count == 2
+
+    rate_groq = MagicMock()
+    rate_groq.chat_completion.side_effect = ExternalServiceError(
+        "AI service rate limit reached. Please try again shortly."
+    )
+    rate_service = EmailAIService(
+        groq_client=rate_groq,
+        history_repo=HistoryRepository(db_session),
+        draft_repo=DraftRepository(db_session),
+    )
+    with pytest.raises(ExternalServiceError, match="rate limit"):
+        rate_service.generate_email(
+            user_id=test_user.id,
+            payload=GenerateEmailRequest(prompt="Rate limit check"),
+        )
+    assert rate_groq.chat_completion.call_count == 1
+
+

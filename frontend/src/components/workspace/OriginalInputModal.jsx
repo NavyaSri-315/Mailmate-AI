@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { getOperationTheme } from "../../utils/operationTheme";
 
 export default function OriginalInputModal({
   isOpen,
@@ -19,25 +20,26 @@ export default function OriginalInputModal({
 
   if (!isOpen) return null;
 
+  const theme = getOperationTheme(operation);
   const title =
     operation === "generate" ? "Original Prompt" : "Original Email Content";
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="original-input-modal-title"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl border border-slate-200 bg-white shadow-xl"
+        className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-lg border border-line bg-surface shadow-md"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <h2
             id="original-input-modal-title"
-            className="text-base font-semibold text-slate-900"
+            className="text-base font-semibold text-ink"
           >
             {title}
           </h2>
@@ -45,7 +47,7 @@ export default function OriginalInputModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
           >
             <svg
               viewBox="0 0 20 20"
@@ -59,16 +61,16 @@ export default function OriginalInputModal({
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">
+          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">
             {originalInput}
           </p>
         </div>
 
-        <div className="flex justify-end border-t border-slate-200 px-5 py-3">
+        <div className="flex justify-end border-t border-line px-5 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-slate-800"
+            className={`rounded-lg px-4 py-2 text-xs font-medium transition-all duration-150 ${theme.primaryButton}`}
           >
             Close
           </button>

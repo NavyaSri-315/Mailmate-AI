@@ -58,6 +58,62 @@ def _require_str_list(data: Dict[str, Any], key: str) -> List[str]:
     return [item.strip() for item in value if item.strip()]
 
 
+def _extract_two_alternatives(
+    parsed: Dict[str, Any],
+) -> Optional[List[GeneratedEmailOption]]:
+    """Extract two valid, distinct GeneratedEmailOption items from parsed AI JSON."""
+    raw_list: Optional[List[Any]] = None
+    for key in ("alternatives", "options", "emails"):
+        candidate = parsed.get(key)
+        if isinstance(candidate, list):
+            raw_list = candidate
+            break
+
+    if raw_list is None:
+        pair_keys = [
+            ("alternative_1", "alternative_2"),
+            ("email_1", "email_2"),
+            ("option_1", "option_2"),
+        ]
+        for first_key, second_key in pair_keys:
+            if isinstance(parsed.get(first_key), dict) and isinstance(
+                parsed.get(second_key), dict
+            ):
+                raw_list = [parsed[first_key], parsed[second_key]]
+                break
+
+    if not raw_list or len(raw_list) != 2:
+        return None
+
+    valid: List[GeneratedEmailOption] = []
+    for item in raw_list:
+        if not isinstance(item, dict):
+            return None
+        subject = item.get("subject") or item.get("title")
+        body = item.get("body") or item.get("content") or item.get("text")
+        if (
+            not isinstance(subject, str)
+            or not subject.strip()
+            or not isinstance(body, str)
+            or not body.strip()
+        ):
+            return None
+        valid.append(
+            GeneratedEmailOption(
+                subject=subject.strip(),
+                body=body.strip(),
+            )
+        )
+
+    if (
+        valid[0].subject == valid[1].subject
+        and valid[0].body == valid[1].body
+    ):
+        return None
+
+    return valid
+
+
 class EmailAIService:
     """Coordinates guardrails, prompts, Groq inference, parsing, and user-scoped history."""
 
@@ -154,43 +210,69 @@ class EmailAIService:
             context=clean_context,
             recipient=clean_recipient,
         )
-        parsed, raw_output, model_used = self._run_json_operation(
-            operation="generate",
-            prompt_pair=prompt_pair,
-            user_id=user_id,
-            draft_id=payload.draft_id,
-        )
+        alternatives: Optional[List[GeneratedEmailOption]] = None
+        raw_output = ""
+        model_used = ""
+        last_error: Optional[ExternalServiceError] = None
 
-        raw_alternatives = parsed.get("alternatives")
-        if not isinstance(raw_alternatives, list) or len(raw_alternatives) != 2:
-            logger.warning(
-                "AI generate returned invalid alternatives structure (keys=%s, count=%s)",
-                list(parsed.keys()),
-                len(raw_alternatives) if isinstance(raw_alternatives, list) else None,
+        for attempt in range(2):
+            completion = self.groq_client.chat_completion(
+                system_prompt=prompt_pair.system_prompt,
+                user_prompt=prompt_pair.user_prompt,
+                json_mode=True,
             )
-            raise ExternalServiceError(
+            raw_output = completion.content
+            model_used = completion.model
+
+            try:
+                parsed = parse_json_response(raw_output)
+            except ExternalServiceError as exc:
+                last_error = exc
+                logger.warning(
+                    "AI generate attempt %s returned unparseable JSON (user_id=%s): %s",
+                    attempt + 1,
+                    user_id,
+                    exc.message,
+                )
+                continue
+
+            alternatives = _extract_two_alternatives(parsed)
+            if alternatives is not None:
+                logger.info(
+                    "AI operation 'generate' completed (model=%s, user_id=%s, draft_id=%s, attempt=%s)",
+                    model_used,
+                    user_id,
+                    payload.draft_id,
+                    attempt + 1,
+                )
+                break
+
+            raw_alt = parsed.get("alternatives")
+            logger.warning(
+                "AI generate attempt %s returned invalid alternatives structure (keys=%s, count=%s)",
+                attempt + 1,
+                list(parsed.keys()),
+                len(raw_alt) if isinstance(raw_alt, list) else None,
+            )
+            last_error = ExternalServiceError(
                 "AI did not return two valid email alternatives."
             )
 
-        alternatives: List[GeneratedEmailOption] = []
-        for item in raw_alternatives:
-            if not isinstance(item, dict):
-                raise ExternalServiceError(
-                    "AI returned an unexpected response structure."
-                )
-            alternatives.append(
-                GeneratedEmailOption(
-                    subject=_require_str(item, "subject"),
-                    body=_require_str(item, "body"),
-                )
+        if alternatives is None:
+            raise last_error or ExternalServiceError(
+                "AI did not return two valid email alternatives."
             )
+
+        normalized_output = json.dumps(
+            {"alternatives": [alt.model_dump() for alt in alternatives]}
+        )
 
         history = self.history_repo.create(
             user_id=user_id,
             draft_id=payload.draft_id,
             operation="generate",
             input_text=clean_prompt,
-            output_text=raw_output,
+            output_text=normalized_output or raw_output,
             model_used=model_used,
             metadata_json=json.dumps(
                 {

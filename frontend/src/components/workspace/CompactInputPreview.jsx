@@ -1,3 +1,4 @@
+import { getOperationTheme } from "../../utils/operationTheme";
 import { formatCompactInputPreview } from "../../utils/workspaceLayout";
 
 export default function CompactInputPreview({
@@ -6,26 +7,31 @@ export default function CompactInputPreview({
   onOpenModal,
   onEditInput,
 }) {
+  const theme = getOperationTheme(operation);
   const label = operation === "generate" ? "Original Prompt" : "Original Email";
   const preview = formatCompactInputPreview(originalInput);
 
   return (
     <div
       data-testid="compact-input-preview"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3 shadow-xs transition-colors duration-150"
     >
       <button
         type="button"
         onClick={onOpenModal}
         className="flex min-w-0 flex-1 items-center gap-3 text-left transition-opacity hover:opacity-80 focus:outline-none"
       >
-        <span className="shrink-0 rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
+        <span
+          className={`shrink-0 rounded-md px-2 py-1 text-xs font-semibold ${theme.badge}`}
+        >
           {label}
         </span>
-        <span className="min-w-0 flex-1 truncate text-sm text-slate-600">
+        <span className="min-w-0 flex-1 truncate text-sm text-ink-muted">
           {preview || "No input"}
         </span>
-        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-indigo-600">
+        <span
+          className={`inline-flex shrink-0 items-center gap-1 text-xs font-medium ${theme.darkText}`}
+        >
           View full
           <svg
             viewBox="0 0 20 20"
@@ -45,7 +51,7 @@ export default function CompactInputPreview({
       <button
         type="button"
         onClick={onEditInput}
-        className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+        className={`shrink-0 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-surface-muted ${theme.focusRing}`}
       >
         Edit Input
       </button>

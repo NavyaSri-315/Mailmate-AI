@@ -1,1 +1,56 @@
 @import "tailwindcss";
+
+@theme {
+  --color-canvas: #f6f8f9;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f0f3f4;
+  --color-ink: #263238;
+  --color-ink-muted: #69777c;
+  --color-accent: #315f58;
+  --color-accent-hover: #264c46;
+  --color-accent-soft: #e7f0ed;
+  --color-nav: #244b45;
+  --color-nav-ink: #ffffff;
+  --color-nav-muted: #d3e2de;
+  --color-nav-hover: #315b54;
+  --color-nav-line: #193c37;
+  --color-line: #dfe5e7;
+  --color-success: #27845b;
+  --color-success-soft: #eaf5ef;
+  --color-info: #3b6ea5;
+  --color-info-hover: #2f5885;
+  --color-info-soft: #eaf1f8;
+  --color-danger: #c64d4d;
+  --color-danger-soft: #fbeef0;
+  --color-warning: #b88635;
+  --color-warning-soft: #fbf5e8;
+
+  /* Workspace mode accent colours */
+  --color-mode-generate: #5A3B9C;
+  --color-mode-generate-soft: #E8DEFF;
+  --color-mode-generate-dark: #3B256B;
+
+  --color-mode-summarize: #3476B9;
+  --color-mode-summarize-soft: #E8F1FC;
+  --color-mode-summarize-dark: #24568B;
+
+  --color-mode-improve: #003B5C;
+  --color-mode-improve-soft: #E6F0F5;
+  --color-mode-improve-dark: #002940;
+
+  --font-brand: "Perpetua Titling MT", "Perpetua", Georgia, serif;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}

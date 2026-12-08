@@ -6,8 +6,8 @@ export default function PublicOnlyRoute() {
 
   if (isInitializing) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <span className="h-7 w-7 animate-spin rounded-full border-3 border-indigo-200 border-t-indigo-600" />
+      <div className="flex min-h-screen items-center justify-center bg-canvas">
+        <span className="h-7 w-7 animate-spin rounded-full border-3 border-accent-soft border-t-accent" />
       </div>
     );
   }
